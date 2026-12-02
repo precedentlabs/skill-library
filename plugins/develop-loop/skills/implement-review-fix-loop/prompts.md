@@ -8,11 +8,20 @@ The orchestrator runs `git -C <path> add -N .` before sending the round-1 or re-
 prompt, so the diff shows new files. Without plugin agents, paste the agent file's body
 above each prompt and set the model as `tiered-fanout` §4 says.
 
+## Scout (harness's read-only scout, §0)
+
+```
+Map the code for <feature / decision-record ids>: files, symbols and file:line facts an
+implementer needs. Change nothing. End with `## Redesign signals`: crates/packages/modules
+the change touches (count); modules where the feature's concern is mixed with others;
+existing mechanisms the feature overlaps or works around; who owns the feature's data.
+```
+
 ## Architecture map (`dl-architect`, map mode)
 
 ```
 Mode: map. Feature: <spec / decision-record ids>. Repo rules: <absolute path>.
-Redesign signal: <what in spec or scout briefing suggests it>.
+Redesign signals: <signal-check line from the decision record, with evidence>.
 Scope: <files and modules around the change; read nothing beyond their direct callers and callees>.
 Scout briefing: <attached | none>. Test pathspec: <pathspec>.
 Other units (ignore): <list>.

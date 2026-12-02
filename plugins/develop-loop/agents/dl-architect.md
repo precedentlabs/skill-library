@@ -36,7 +36,7 @@ Map mode:
 - `## Reuse`: existing symbols to extend or call, `file:line` each.
 - `## Delete`: code feature makes obsolete or a refactor merges away.
 - `## Prep refactor`: each structural change, what it makes smaller or removes, justification; `none` when bolt-on is already clean.
-- `## Paths`: table, bolt-on vs refactor-then-feature: net code lines, net test lines, concepts added and removed, files touched, contracts changed.
+- `## Paths`: table, bolt-on vs refactor-then-feature: net code lines, net test lines, concepts added and removed, files touched, contracts changed; for gating or splitting work also gate sites (cfg, feature flags, platform branches) per file.
 - `## Risks`: test coverage of area to refactor (thin → characterization tests first), migration order.
 - Last line `PATH: bolt-on` or `PATH: refactor — <reason>`.
 

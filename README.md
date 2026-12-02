@@ -160,13 +160,14 @@ itself.
   review rounds, plus once for a refactor unit before feature units build on it.
 - **Contract first** — open decisions are written down before any code; work is split into
   units ordered by risk, with disjoint file sets when they run in parallel.
-- **Architecture map before code** — only when the spec or scout briefing suggests the
-  feature does not fit the current structure, `dl-architect` maps where it belongs, what
-  to reuse and delete, and whether a preparatory refactor makes it smaller, with both
-  paths sized. It reads only the code around the change, never the whole project. A
-  refactor reaching beyond the feature's files, changing a contract or growing the change
-  goes to the user for approval; a chosen refactor lands first as its own
-  behaviour-preserving unit.
+- **Architecture map before code** — when any redesign signal holds (no clear data owner,
+  work around an existing mechanism, 2+ crates or modules touched, a concern carved out of
+  mixed modules), checked and recorded in the decision record before any implementer
+  runs, `dl-architect` maps where it belongs, what to reuse and delete, and whether a
+  preparatory refactor makes it smaller, with both paths sized. It reads only the code
+  around the change, never the whole project. A refactor reaching beyond the feature's
+  files, changing a contract or growing the change goes to the user for approval; a
+  chosen refactor lands first as its own behaviour-preserving unit.
 - **Less code** — each unit has a size budget, measured with `git diff --numstat` every
   round and reported per unit; simplify requests run in simplify mode (behaviour unchanged,
   net code lines down); fixes that change no behaviour add no tests; implementers follow
