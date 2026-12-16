@@ -80,7 +80,7 @@ Spawn agent for item's tier; escalation (§2) spawns next one up. Task prompt ca
 
 ```
 # Target
-Card: <plan path> lines <h1>-<h2> (header) and <a>-<b> (heading "#### S07 · <title>"); read only those lines. Files you may edit: its Touches, the step's own tests, registration lines the header's "Shared files:" allows. Do/Tests/Done when = Change/Tests/Acceptance.   (optional)
+Card: <pointer line, `task-decomposition` §7>   (optional)
 Worktree `<absolute path>`. Spec: <decision/doc ids>. Files you may edit: <list>. Environment: <can build and run tests | cannot: report breaks>.
 Repo rules: <absolute path of the rules file>.
 Other owners (do not touch): <list>. Non-goals: <list>.
@@ -103,7 +103,7 @@ With `Card:` (`task-decomposition` §7) the header and card replace Spec, Files 
 
 ```
 # Target (fresh fixer only)
-Card: <plan path> lines <h1>-<h2> (header) and <a>-<b> (heading "#### S07 · <title>"); read only those lines. Files you may edit: its Touches, the step's own tests, registration lines the header's "Shared files:" allows. Do/Tests/Done when = Change/Tests/Acceptance.   (optional; the `dl-probe` files below stay editable)
+Card: <pointer line, `task-decomposition` §7>   (optional; the `dl-probe` files below stay editable)
 Worktree `<absolute path>`. Files you may edit: <list, including the `dl-probe` files below>. Environment: <can build and run tests | cannot: report breaks>. Diff so far:
 `git -C <worktree> diff <base>`. Previous report: <attached>.
 Repo rules: <absolute path of the rules file>.

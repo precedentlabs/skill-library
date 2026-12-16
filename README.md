@@ -164,15 +164,17 @@ step. The decision and its reason are recorded beside the loop's signal check.
   is fixed, so a script can read it.
 - **`plan_check.py`** — stdlib Python; errors for unknown or cyclic dependencies, missing
   bullets and paths nobody creates; conflicts over every unordered pair that lists one file,
-  unless both list it with distinct `(after …)` anchors; then waves, the critical path, hot
-  files (listed without an anchor) and each card's line range.
+  unless both list it with distinct `(after …)` anchors; then waves, the critical path and hot
+  files (listed without an anchor); every run stamps each card heading and the plan title with
+  its line count.
 - **Waves → todo** — waves become todo phases between a contract phase and a finish phase; the
   orchestrator ticks a step only when its unit is committed after review.
 - **Rolling dispatch** — a step starts once its dependencies are committed on the feature
   branch and a worktree slot is free; a checked plan has no two unordered steps sharing a
   file except at distinct anchors. The longest remaining chain goes first.
-- **Pointer prompts** — implementer, fixer and reviewer prompts carry the line ranges of the
-  plan header and the card, never their text; the subagent reads those lines and no other card.
+- **Pointer prompts** — implementer, fixer and reviewer prompts carry the step id, never the
+  card text; the subagent greps the plan title and its card heading and reads exactly the
+  stamped number of lines, no other card.
 - **Resume from git** — unit commit subjects carry the step id (`S07 <title>`, after any prefix
   the repo requires), so an interrupted run rebuilds its todo list from the plan file, `git log`
   and `git worktree list`.

@@ -1,6 +1,6 @@
 ---
 name: task-decomposition
-description: Use when large, non-trivial work should be decomposed — broken down into parallel steps, planned as a DAG of step cards, tracked as a todo list of waves — by your own judgement; guide when unsure, never a rule: five or more units, three or more with one needing another's commit, a file three units must edit, a measured checkpoint. Use to plan large work, break a big feature or spec into steps, or parallelise it. Covers the measurement contract and generic design settled before slicing, DAG shaping (hot-file splits, registration lines, real dependencies only), the scratch plan file, the card grammar, plan_check.py (errors, conflicts, waves, hot files, card ranges), waves → todo phases, rolling dispatch and pointer prompts; hands each step as one unit to implement-review-fix-loop. Not for trivial or single-unit work.
+description: Use when large, non-trivial work should be split, by your own judgement, into parallel steps: a DAG of step cards, each handed as one unit to implement-review-fix-loop. Use to plan large work, break a big feature or spec into steps, or parallelise it. Not for trivial or single-unit work.
 ---
 
 # Task decomposition: large work → DAG of step cards
@@ -49,6 +49,7 @@ Two things serialise steps: a Depends (waits for a commit) and a shared path not
 - **Shared wire contract in one first step** (IDL: `.proto`, OpenAPI, DDL): all new messages, fields, numbers; pins numbers once, takes IDL out of feature steps' Touches. Change that cannot move (new RPC forcing handler + every mock, enum member every `match` must cover) stays with its step, which lists the IDL.
 - **Pure logic first**: detection, planning, parsing as pure functions in the lowest module, dependency-free steps, first in their chain, not last.
 - **Dependencies are code facts**: Depends only when later step's code, tests or text needs what earlier one makes. Never to order doc edits: shared docs/tests get a distinct `(after <anchor>)` per card; plan header states table rows go in sort order.
+- **Merge chains with no parallel gain.** Merge two cards into one when all hold: the second depends only on the first; the first has no other dependant; they share Touches; combined Size fits the unit budget (`implement-review-fix-loop` §0); neither is a lettered split (§3 hot-file split, §8 `S07a`/`S07b`), a zero-behaviour or generalisation step (§2), or a `[checkpoint]`. Each card costs one implementer plus one or two reviewers; a chain with no parallel gain pays that twice.
 
 ## 4. The plan file
 
@@ -60,11 +61,11 @@ Two things serialise steps: a Depends (waits for a commit) and a shared path not
 ## 5. Step cards
 
 ```
-# Plan: <feature>
+# Plan: <feature> · <n> lines
 Decision record: <path | none> · Base: <branch>@<sha> · Test pathspec: <pathspec>
 Shared files: <file>: <registration line kind, insertion position; needs no listing>   (one line per file, or `none`)
 
-#### S01 · <imperative title, ≤60 chars>
+#### S01 · <imperative title, ≤60 chars> · <n> lines
 - **Depends** none · **Touches** `src/a.rs`, `src/b/mod.rs` (new), `tests/x.rs` (after `fn y`)
 - **Do** <end state as observable behaviour; exact functions/types/files; cites decision/metric; mechanism only when load-bearing and its precondition grep-checked>
 - **Tests** <one clause per reviewer-checkable assertion: input, surface, observable result>
@@ -73,6 +74,7 @@ Shared files: <file>: <registration line kind, insertion position; needs no list
 ```
 
 - Heading exact: `#### S07 · title`; id = `S` + digits + optional lowercase letter; separator = space, U+00B7, space. Line like a heading (`#… S07`) not matching it → checker error. `[checkpoint]` in title marks a checkpoint.
+- ` · <n> lines` stamp: authors omit it; the checker writes or refreshes it on every run, on each card heading and the plan title (and drops a leading BOM, which would hide line 1 from the pointer grep). n = heading through the card's last non-blank line (title: through the header's last non-blank line). The `# Plan:` title must be the first non-blank line; missing title, a second one, or text before it → checker error. A fenced line at column 0 matching `^(# Plan:|#### S\d+[a-z]? )` → checker error (the pointer grep is not fence-aware).
 - Card ends at next line starting with `#` outside a fenced code block: sub-structure in bold, never headings. Fences must close (unclosed → checker error); a fence closes only on a backtick-only line at least as long as its opener (block containing `` ``` `` → wrap in ` ```` `). Fenced lines never count as headings or bullets.
 - Required: Depends bullet with Touches part, Do, Tests, Done when. Tier/Size line optional (tier hint → `tiered-fanout` §2; Size → unit budget). No checkbox: todo holds status.
 
@@ -99,19 +101,22 @@ Last pass per card: *could a reviewer decide from this card alone whether a diff
 
 ## 6. Check, waves, todo
 
-`python3 <this skill's directory>/plan_check.py PLAN [--repo DIR]`: `plan_check.py` sits beside this SKILL.md (harness shows the skill's base directory); DIR = main checkout, default cwd. Run after writing and after every amendment. Only the checker computes waves, conflicts, hot files, card ranges: never hand-count, never an ad-hoc script. Exit 0 ok, 1 error, 2 usage.
+`python3 <this skill's directory>/plan_check.py PLAN [--repo DIR]`: `plan_check.py` sits beside this SKILL.md (harness shows the skill's base directory); DIR = main checkout, default cwd. Run after writing and after every amendment. Every run stamps line counts in place (§5). Only the checker computes waves, conflicts, hot files, line counts: never hand-count, never an ad-hoc script. Exit 0 ok, 1 error, 2 usage or plan unreadable/unwritable.
 
 |Line|Means|Do|
 |---|---|---|
 |`error S05: …`|unknown dep, cycle, duplicate id, missing bullet or Touches, path missing with no creator, path created by a step not depended on|fix the card; nothing dispatches while any error stands|
 |`error line N: not a card heading …`|heading-like line (`#… S07`) not matching §5|fix the heading|
 |``error line N: unclosed ``` fence``|fence opened, never closed|close the fence|
+|`error: no "# Plan:" title line …`, `error line N: second "# Plan:" line`, `error line N: text before the "# Plan:" title`|title missing, second, or not the first non-blank line|one `# Plan:` title line, first non-blank line, before the first card|
+|`error line N: fenced line matches a card pointer grep; …`|fenced line at column 0 matches `^(# Plan:\|#### S\d+[a-z]? )`|indent or reword it|
 |`conflict S05 S09: <path>`, `… (same anchor)`|unordered steps list one path, not both with distinct `(after …)` anchors|split the file (§3), give both distinct `(after …)` anchors, or add a Depends with its reason after the first ` · `|
 |`conflict S05 S09: <path> (both create)`|unordered steps both mark a path `(new)`|one creator; the other Depends on it|
 |`plan: N steps · W waves · critical path …`|summary; critical path = longest chain|long path → pure logic first, split steps (§3)|
 |`W1 S01 S02 …`|wave = 1 + max wave of deps|todo phases (below)|
-|`cards header 1-3 · S01 5-11 · …`|plan header and card line ranges|pointer prompts (§7)|
 |`hot <path> k/N: …`|path listed without `(after …)` by >1/3 of steps and ≥3 (warning)|split it or anchor each addition (§3)|
+|`stamped <k> headings`|stamps rewritten in place|re-read the plan before editing it|
+|`dropped BOM`|leading BOM removed so the pointer grep matches line 1|re-read the plan before editing it|
 
 Todo phases, display and ordering only (dispatch: §7):
 - `0 · Contract`: decision record with signal-check and decomposition lines, measurement contract approved, plan checked.
@@ -126,9 +131,9 @@ Rolling, never wave by wave. Step starts when every Depends is committed on the 
 
 Implementer (`tiered-fanout` §4 new-work template), fresh fixer (`tiered-fanout` §4 fresh-fixer template) and reviewer prompts (`implement-review-fix-loop` §3) carry a pointer, never card text:
 
-`Card: <plan path> lines <h1>-<h2> (header) and <a>-<b> (heading "#### S07 · <title>"); read only those lines. Files you may edit: its Touches, the step's own tests, registration lines the header's "Shared files:" allows. Do/Tests/Done when = Change/Tests/Acceptance.`
+`Card: <plan path>, step S07. Run grep -nE '^(# Plan:|#### S07 )' <plan path>; each hit "N:… · K lines" → read lines N..N+K-1 (Read: offset N, limit K); read nothing else in the plan. Files you may edit: its Touches, the step's own tests, registration lines the header's "Shared files:" allows. Do/Tests/Done when = Change/Tests/Acceptance.`
 
-Ranges from the latest checker `cards` line. Prompt adds only worktree, base sha, environment, repo rules, active bar; header supplies Test pathspec, card supplies Size. Subagents read only the header and their card; Touches + checker conflicts enforce ownership.
+No line numbers: valid across amendments once re-stamped (§8). Prompt adds only worktree, base sha, environment, repo rules, active bar; header supplies Test pathspec, card supplies Size. Subagents read only the header and their card; Touches + checker conflicts enforce ownership.
 
 Commit subject: step id after any prefix the repo rules require (`S07 <title>`, `feat: S07 <title>`). Resume after an interrupted session: plan file + feature-branch `git log` subjects grepped for `\bS07\b` → committed steps; `git worktree list`: step with an existing worktree resumes its loop at the round its state shows, else its worktree is removed; rebuild todo, re-run checker, continue dispatch.
 
@@ -137,7 +142,7 @@ Commit subject: step id after any prefix the repo rules require (`S07 <title>`, 
 - Card over a fence → lettered split recorded **before code**: `S07a`, `S07b` right after `S07`, each a full card; dependants' Depends updated. "Part 2 of S07" is not a card.
 - Work outgrows fence mid-implementation → keep it, land it whole; never stash.
 - Wrong card = doc defect; cards are contract. Finding correct but card at fault → amend card (and decision record, committed, when a decision changed); never bend code to fit. Fixer cannot fix a card: orchestrator amends, re-dispatches.
-- Amendment = card: precondition grep, Tests-vs-Do check, checker run, fresh range in the next pointer.
+- Amendment = card: precondition grep, Tests-vs-Do check, checker run. Order: edit the card → checker run re-stamps → only then send a live session the delta `Card S07 amended: <changed bullets, old → new>; re-read via pointer if unsure` (sent before the run, a re-read via pointer gets a stale count). Fresh agents read the stamped card.
 
 ## Pitfalls seen
 
