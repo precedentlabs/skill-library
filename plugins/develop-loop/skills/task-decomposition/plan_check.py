@@ -5,7 +5,7 @@ Usage: python3 plan_check.py PLAN [--repo DIR]
 
 DIR (default: the current directory) is where Touches paths are resolved. Prints one line
 per fact, errors first (`error ...`, `conflict ...`), then `plan:`, `W<n>`, `cards`, and the
-`hot` / `anchor` warnings. Exit 0 when there is no error, 1 on any error, 2 on a usage error.
+`hot` warnings. Exit 0 when there is no error, 1 on any error, 2 on a usage error.
 Standard library only.
 """
 
@@ -21,8 +21,6 @@ FENCE = re.compile(r"^\s*(`{3,})")
 BULLET = re.compile(r"^- \*\*(.+?)\*\*")
 PATH = re.compile(r"`([^`]+)`(?:\s*\((new|mention|after(?:`[^`]*`|[^)`])*)\))?")
 REQUIRED = ("Do", "Tests", "Done when")
-NOT_OWNED_DIRS = {"tests", "test", "docs"}
-NOT_OWNED_EXT = {".md", ".txt", ".csv", ".jsonl", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".lock"}
 
 
 class Card:
@@ -79,14 +77,14 @@ def fill(card):
 
 
 def footprint(card):
-    """Owned paths as (display, segment tuple); a wildcard owns the directory before its first `*`."""
+    """Owned paths as (display, segment tuple, note); a wildcard owns the directory before its first `*`."""
     out = []
     for path, note in card.paths:
-        parts = path.split("/")
-        if note == "mention" or NOT_OWNED_DIRS & set(parts[:-1]) or Path(path).suffix.lower() in NOT_OWNED_EXT:
+        if note == "mention":
             continue
+        parts = path.split("/")
         stars = [i for i, p in enumerate(parts) if "*" in p]
-        out.append((path, tuple(parts[: stars[0]]) if stars else tuple(parts)))
+        out.append((path, tuple(parts[: stars[0]]) if stars else tuple(parts), note))
     return out
 
 
@@ -170,18 +168,25 @@ def unordered_pairs(cards, anc):
                 yield i, j
 
 
+def verdict(na, nb):
+    """Suffix of the conflict line for two entries on one path, or None when they may run in parallel."""
+    if na == nb == "new":
+        return " (both create)"
+    if na.startswith("after") and nb.startswith("after"):
+        return " (same anchor)" if na == nb else None
+    return ""
+
+
 def conflicts(cards, anc, feet):
     out = []
     for i, j in unordered_pairs(cards, anc):
         shared = []
-        for pa, ta in feet[i]:
-            for pb, tb in feet[j]:
-                if overlap(ta, tb):
-                    p = pa if len(ta) >= len(tb) else pb
-                    if p not in shared:
-                        shared.append(p)
-        both = {p for p, n in cards[i].paths if n == "new"} & {p for p, n in cards[j].paths if n == "new"}
-        shared = [p for p in shared if p not in both] + ["%s (both create)" % p for p in sorted(both)]
+        for pa, ta, na in feet[i]:
+            for pb, tb, nb in feet[j]:
+                v = (verdict(na, nb) if pa == pb and "*" not in pa else "") if overlap(ta, tb) else None
+                s = (pa if len(ta) >= len(tb) else pb) + (v or "")
+                if v is not None and s not in shared:
+                    shared.append(s)
         if shared:
             out.append("conflict %s %s: %s" % (cards[i].id, cards[j].id, ", ".join(shared)))
     return out
@@ -207,26 +212,13 @@ def critical_path(cards, first, wave):
     return [cards[k].id for k in reversed(path)]
 
 
-def anchored(note):
-    return note == "new" or note.startswith("after")
-
-
-def warnings(cards, anc, feet):
-    out, owners = [], {}
+def hot(cards, feet):
+    owners = {}
     for c, foot in zip(cards, feet):
-        for path in dict.fromkeys(p for p, _ in foot):
+        for path in dict.fromkeys(p for p, _, n in foot if not n.startswith("after")):
             owners.setdefault(path, []).append(c.id)
-    for path, ids in owners.items():
-        if len(ids) >= 3 and len(ids) * 3 > len(cards):
-            out.append("hot %s %d/%d: %s" % (path, len(ids), len(cards), " ".join(ids)))
-    for i, j in unordered_pairs(cards, anc):
-        a, b = cards[i], cards[j]
-        owned = {p for p, _ in feet[i]}
-        shared = [pa for pa, na in a.paths for pb, nb in b.paths if pa == pb and pa not in owned and "*" not in pa
-                  and "mention" not in (na, nb) and not (anchored(na) and anchored(nb))]
-        if shared:
-            out.append("anchor %s %s: %s" % (a.id, b.id, ", ".join(dict.fromkeys(shared))))
-    return out
+    return ["hot %s %d/%d: %s" % (p, len(ids), len(cards), " ".join(ids))
+            for p, ids in owners.items() if len(ids) >= 3 and len(ids) * 3 > len(cards)]
 
 
 def check(lines, repo):
@@ -246,7 +238,7 @@ def check(lines, repo):
             out.append("W%d %s" % (w, " ".join(c.id for c, cw in zip(cards, wave) if cw == w)))
     spans = ["%s %d-%d" % (c.id, c.start, c.end) for c in cards]
     out.append("cards " + " \u00b7 ".join((["header 1-%d" % header_end] if header_end else []) + spans))
-    return out + warnings(cards, anc, feet), bool(errors)
+    return out + hot(cards, feet), bool(errors)
 
 
 def main(argv):

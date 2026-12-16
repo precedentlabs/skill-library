@@ -163,13 +163,14 @@ step. The decision and its reason are recorded beside the loop's signal check.
 - **Step cards** — id, title, depends, touches, do, tests, done-when, tier and size; the grammar
   is fixed, so a script can read it.
 - **`plan_check.py`** — stdlib Python; errors for unknown or cyclic dependencies, missing
-  bullets and paths nobody creates; conflicts over every unordered pair that shares an owned
-  file; then waves, the critical path, hot files and each card's line range.
+  bullets and paths nobody creates; conflicts over every unordered pair that lists one file,
+  unless both list it with distinct `(after …)` anchors; then waves, the critical path, hot
+  files (listed without an anchor) and each card's line range.
 - **Waves → todo** — waves become todo phases between a contract phase and a finish phase; the
   orchestrator ticks a step only when its unit is committed after review.
 - **Rolling dispatch** — a step starts once its dependencies are committed on the feature
-  branch and a worktree slot is free; a checked plan has no two unordered steps sharing an
-  owned file. The longest remaining chain goes first.
+  branch and a worktree slot is free; a checked plan has no two unordered steps sharing a
+  file except at distinct anchors. The longest remaining chain goes first.
 - **Pointer prompts** — implementer, fixer and reviewer prompts carry the line ranges of the
   plan header and the card, never their text; the subagent reads those lines and no other card.
 - **Resume from git** — unit commit subjects carry the step id (`S07 <title>`, after any prefix
@@ -283,8 +284,8 @@ Task prompts carry only the work.
   from its working tree; two failed fixes at one tier (red gate, unresolved finding or
   regression); a reviewer's `TIER: up`; or the orchestrator's own call.
 - **One owner per file** — shared docs belong to one docs task or the parent; code tasks
-  report the wording they need instead of editing the doc (with a plan: only owned paths have
-  one owner; shared docs and tests are edited per card at their `(after …)` anchor).
+  report the wording they need instead of editing the doc (with a plan: unordered cards share
+  only paths both list with distinct `(after …)` anchors).
 - **Fresh, small contexts for follow-ups** — a fix goes back to a live session only at the
   same tier, in code it wrote, while its context is small; later rounds' test, lint and
   dedupe findings are tiered on their own.
@@ -360,7 +361,7 @@ These run through every skill:
 | **Every change goes through the develop loop** | No change of any size lands without `implement-review-fix-loop`'s gate and review; only runs that change no files, and discarded `optimize` experiments, bypass it. |
 | **Ask, don't guess** | Spawned agents that are unsure or blocked ask the orchestrator instead of working around the problem. |
 | **Cheapest adequate model** | Work is tiered by difficulty; a struggling agent, two failed fixes at one tier, a reviewer's `TIER: up` or the orchestrator's call moves the item one tier up instead of retrying it at the same one. Reviewers always run on the strongest model. |
-| **One owner per file** | Parallel work is partitioned so no two agents edit the same file at once; with a plan, shared docs, tests and registration lines are edited at fixed anchors and merged at integration. |
+| **One owner per file** | Parallel work is partitioned so no two agents edit the same file at once; with a plan, two cards share a file only at distinct `(after …)` anchors, and registration lines follow a fixed insertion rule, merged at integration. |
 | **Decisions are written down** | Open questions are settled before code; rejects, deferrals and accepted trade-offs carry their reasons. |
 | **Loops must converge** | Explicit stop conditions, round caps and backlogs instead of endless polishing. |
 | **Less code wins** | Size is measured every round; deletion comes before addition; a restructure that leaves simpler code is proposed to the user, never taken unilaterally. |

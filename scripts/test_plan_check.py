@@ -137,21 +137,13 @@ class PlanCheck(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual([l for l in out if l.startswith("conflict")], ["conflict S01 S02: src/api/routes.rs"])
 
-    def test_tests_and_docs_not_owned(self):
-        code, out = self.run_plan(
-            card("S01", touches="`tests/x.rs`, `docs/guide.rs`, `README.md`, `src/q/tests/t.rs`"),
-            card("S02", touches="`tests/x.rs`, `docs/guide.rs`, `README.md`, `src/q/tests/t.rs`"),
-            files=("tests/x.rs", "docs/guide.rs", "README.md", "src/q/tests/t.rs"),
-        )
-        self.assertEqual((code, [l for l in out if l.startswith(("error", "conflict"))]), (0, []))
-
     def test_mention_skipped(self):
         code, out = self.run_plan(
             card("S01", touches="`src/a.rs`"),
             card("S02", touches="`src/a.rs` (mention), `src/ghost.rs` (mention), `src/b.rs` (new)"),
         )
         self.assertEqual(code, 0)
-        self.assertFalse([l for l in out if l.startswith(("error", "conflict", "anchor", "hot"))])
+        self.assertFalse([l for l in out if l.startswith(("error", "conflict", "hot"))])
 
     def test_hot_file_warning(self):
         cards = [
@@ -166,18 +158,6 @@ class PlanCheck(unittest.TestCase):
         self.assertIn("hot src/lib.rs 3/5: S01 S02 S03", out)
         code, out = self.run_plan(*cards[:2], cards[2].replace("src/lib.rs", "src/f.rs"), *cards[3:], files=("src/lib.rs", "src/f.rs"))
         self.assertFalse([l for l in out if l.startswith("hot")])
-
-    def test_anchor_warning(self):
-        code, out = self.run_plan(card("S01", touches="`tests/api.rs`"), card("S02", touches="`tests/api.rs`"), files=("tests/api.rs",))
-        self.assertEqual(code, 0)
-        self.assertIn("anchor S01 S02: tests/api.rs", out)
-        code, out = self.run_plan(
-            card("S01", touches="`tests/api.rs` (after `fn a()`)"),
-            card("S02", touches="`tests/api.rs` (after `fn b`)"),
-            files=("tests/api.rs",),
-        )
-        self.assertEqual(code, 0)
-        self.assertFalse([l for l in out if l.startswith("anchor")])
 
     def test_touches_continuation_lines(self):
         two_line = card("S01").replace("`src/a.rs`", "`src/a.rs`,\n  `src/b.rs` (new)")
@@ -225,12 +205,6 @@ class PlanCheck(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertFalse([l for l in out if l.startswith("hot")])
 
-    def test_anchor_after_plus_bare_warns(self):
-        code, out = self.run_plan(
-            card("S01", touches="`tests/api.rs` (after `fn a`)"), card("S02", touches="`tests/api.rs`"), files=("tests/api.rs",)
-        )
-        self.assertIn("anchor S01 S02: tests/api.rs", out)
-
     def test_card_ends_at_other_heading(self):
         code, out = self.run_plan(body=card("S01") + "\n\n## Notes\nsome text\n- **Do** stray")
         self.assertEqual((code, out[-1]), (0, "cards header 1-3 \u00b7 S01 5-10"))
@@ -257,6 +231,48 @@ class PlanCheck(unittest.TestCase):
         do = "- **Do** md:\n```md\n- **Depends** S99 \u00b7 **Touches** `src/zz.rs`\n```"
         code, out = self.run_plan(card("S01").replace("- **Do** change it", do))
         self.assertEqual((code, [l for l in out if l.startswith("error")]), (0, []))
+
+    def test_unordered_prose_edit_conflicts(self):
+        code, out = self.run_plan(card("S01", touches="`docs/g.md`"), card("S02", touches="`docs/g.md`"), files=("docs/g.md",))
+        self.assertEqual(code, 1)
+        self.assertIn("conflict S01 S02: docs/g.md", out)
+
+    def test_distinct_anchors_may_share_a_file(self):
+        code, out = self.run_plan(
+            card("S01", touches="`tests/x.rs` (after `fn a`)"),
+            card("S02", touches="`tests/x.rs` (after `fn b`)"),
+            files=("tests/x.rs",),
+        )
+        self.assertEqual((code, [l for l in out if l.startswith(("error", "conflict"))]), (0, []))
+
+    def test_anchored_plus_bare_conflicts(self):
+        code, out = self.run_plan(
+            card("S01", touches="`tests/x.rs` (after `fn a`)"), card("S02", touches="`tests/x.rs`"), files=("tests/x.rs",)
+        )
+        self.assertEqual((code, [l for l in out if l.startswith("conflict")]), (1, ["conflict S01 S02: tests/x.rs"]))
+
+    def test_anchors_count_only_on_one_exact_path(self):
+        code, out = self.run_plan(
+            card("S01", touches="`src/api/*` (after `fn a`)"),
+            card("S02", touches="`src/api/r.rs` (after `fn b`)"),
+            files=("src/api/r.rs",),
+        )
+        self.assertEqual((code, [l for l in out if l.startswith("conflict")]), (1, ["conflict S01 S02: src/api/r.rs"]))
+
+    def test_same_anchor_conflicts(self):
+        code, out = self.run_plan(
+            card("S01", touches="`tests/x.rs` (after `fn a`)"),
+            card("S02", touches="`tests/x.rs` (after `fn a`)"),
+            files=("tests/x.rs",),
+        )
+        self.assertEqual((code, [l for l in out if l.startswith("conflict")]), (1, ["conflict S01 S02: tests/x.rs (same anchor)"]))
+
+    def test_hot_counts_only_unanchored_entries(self):
+        cards = [card("S0%d" % k, touches="`tests/x.rs` (after `fn f%d`)" % k) for k in (1, 2, 3)]
+        cards += [card("S04", touches="`src/d.rs` (new)"), card("S05", touches="`src/e.rs` (new)")]
+        code, out = self.run_plan(*cards, files=("tests/x.rs",))
+        self.assertEqual(code, 0)
+        self.assertFalse([l for l in out if l.startswith("hot")])
 
     def test_header_omitted_when_empty(self):
         code, out = self.run_plan(card("S01"), header="")

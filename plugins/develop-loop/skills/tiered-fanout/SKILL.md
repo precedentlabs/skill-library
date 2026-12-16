@@ -53,7 +53,7 @@ Deep has no step above. Any trigger at Deep (struggle handoff, second failed fix
 - Docs several items touch (README, AGENTS.md) belong to **one docs task or the parent**, never to code tasks. Code tasks *report the wording* they need instead of editing the doc.
 - Item forcing a minimal edit in another task's file (e.g. new struct field at a call site): allow explicitly, require agent to report it.
 - Unify items sharing a mechanism into one task (e.g. two fixes in one module that must not be designed separately).
-- With a plan (`task-decomposition` §4), instead of the first two bullets: cards' Touches are the ownership table; owned paths disjoint between unordered cards (checker conflict, `task-decomposition` §6); non-owned paths (tests, docs, prose) shared by `(after …)` anchor and header `Shared files:` registration lines, merged at integration.
+- With a plan (`task-decomposition` §4), instead of the first two bullets: cards' Touches are the ownership table; unordered cards share only paths both list with distinct `(after …)` anchors (else checker conflict, `task-decomposition` §6) and header `Shared files:` registration lines, merged at integration.
 - Runners (tests, gate, deploy) own no files.
 
 ## 4. Spawn the tier's agent with a self-contained task
