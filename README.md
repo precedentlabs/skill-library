@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://docs.claude.com/en/docs/claude-code/plugin-marketplaces"><img alt="Claude Code plugin marketplace" src="https://img.shields.io/badge/Claude_Code-plugin_marketplace-D97757?style=for-the-badge&logo=anthropic&logoColor=white"></a>
   <img alt="plugins" src="https://img.shields.io/badge/plugins-2-38BDF8?style=for-the-badge">
-  <img alt="skills" src="https://img.shields.io/badge/skills-4-A78BFA?style=for-the-badge">
+  <img alt="skills" src="https://img.shields.io/badge/skills-5-A78BFA?style=for-the-badge">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-22C55E?style=for-the-badge"></a>
 </p>
 
@@ -114,6 +114,7 @@ never pass it.
 | Plugin | Skill | In one line |
 |---|---|---|
 | **develop-loop** | [`triage-findings`](plugins/develop-loop/skills/triage-findings/SKILL.md) | Findings in, decisions out: fix now · quick sweep · defer · reject · needs decision; selects the next batch |
+| **develop-loop** | [`task-decomposition`](plugins/develop-loop/skills/task-decomposition/SKILL.md) | Large non-trivial work: a contract, then a DAG of step cards checked by a script and dispatched as parallel units |
 | **develop-loop** | [`implement-review-fix-loop`](plugins/develop-loop/skills/implement-review-fix-loop/SKILL.md) | All implementation work: implement in disjoint units, then review → fix until no critical, major or minor finding is left |
 | **develop-loop** | [`tiered-fanout`](plugins/develop-loop/skills/tiered-fanout/SKILL.md) | The loop's implement and fix work on parallel subagents, each on the model tier its difficulty needs, one owner per file |
 | **optimization** | [`optimize`](plugins/optimization/skills/optimize/SKILL.md) | Metric-driven loop: baseline, profile, one change per iteration, accept or reject by measurement |
@@ -138,6 +139,42 @@ one table the user can approve in one read; it never changes code.
   re-raise unchanged; deferrals carry a revisit trigger.
 - **Next batch** — ordered by gate and severity, grouped by owning file, capped (default 5
   groups), handed to `implement-review-fix-loop`; the rest stays queued in the table.
+
+</details>
+
+<details>
+<summary><b>🧩 <code>task-decomposition</code></b> — split large work into a DAG of parallel steps</summary>
+
+<br>
+
+For large, non-trivial work: a spec or feature that would otherwise be one long run. Whether work
+is large enough is the orchestrator's own judgement; trivial and single-unit changes never
+decompose. When unsure, a guide helps: five or more units; three or more with one needing
+another's commit; a file three or more units must edit; or a measured feature with a checkpoint
+step. The decision and its reason are recorded beside the loop's signal check.
+
+- **Contract first** — the measurement contract is approved by the user through the ask tool
+  before any step is cut; generic before local.
+- **Shape the DAG** — hot files are split or serialised, zero-behaviour splits go first, shared
+  registration lines get a fixed insertion rule, wire contracts come before their consumers,
+  pure logic before effects; dependencies are code facts; card preconditions are grep-checked.
+- **Scratch plan file** — `.develop-loop/<feature>.plan.md` in the main checkout, excluded
+  through `.git/info/exclude`, never committed. Every card is written before the first dispatch.
+- **Step cards** — id, title, depends, touches, do, tests, done-when, tier and size; the grammar
+  is fixed, so a script can read it.
+- **`plan_check.py`** — stdlib Python; errors for unknown or cyclic dependencies, missing
+  bullets and paths nobody creates; conflicts over every unordered pair that shares an owned
+  file; then waves, the critical path, hot files and each card's line range.
+- **Waves → todo** — waves become todo phases between a contract phase and a finish phase; the
+  orchestrator ticks a step only when its unit is committed after review.
+- **Rolling dispatch** — a step starts once its dependencies are committed on the feature
+  branch and a worktree slot is free; a checked plan has no two unordered steps sharing an
+  owned file. The longest remaining chain goes first.
+- **Pointer prompts** — implementer, fixer and reviewer prompts carry the line ranges of the
+  plan header and the card, never their text; the subagent reads those lines and no other card.
+- **Resume from git** — unit commit subjects carry the step id (`S07 <title>`, after any prefix
+  the repo requires), so an interrupted run rebuilds its todo list from the plan file, `git log`
+  and `git worktree list`.
 
 </details>
 
@@ -231,6 +268,9 @@ that fails at the very end. On its own it only runs tests, the gate or deploymen
 | Review | `dl-reviewer` | `opus-5-5:high` | every review in the loop; read-only apart from throwaway probes |
 | Architecture | `dl-architect` | `opus-5-5:high` | architecture map before code, design rethink proposals; read-only |
 
+The Work column is a guide when unsure; the orchestrator classifies each item by its own
+judgement of difficulty.
+
 Each implementer's system prompt carries the rules every task needs (owned files only,
 targeted tests only, no gate, no commit, smallest change and size measurement, reviewer
 probes as repro, ask the parent, struggle handoff, report format); `dl-reviewer`,
@@ -243,7 +283,8 @@ Task prompts carry only the work.
   from its working tree; two failed fixes at one tier (red gate, unresolved finding or
   regression); a reviewer's `TIER: up`; or the orchestrator's own call.
 - **One owner per file** — shared docs belong to one docs task or the parent; code tasks
-  report the wording they need instead of editing the doc.
+  report the wording they need instead of editing the doc (with a plan: only owned paths have
+  one owner; shared docs and tests are edited per card at their `(after …)` anchor).
 - **Fresh, small contexts for follow-ups** — a fix goes back to a live session only at the
   same tier, in code it wrote, while its context is small; later rounds' test, lint and
   dedupe findings are tiered on their own.
@@ -285,7 +326,10 @@ build or test time, token or API cost — as a disciplined, possibly unattended 
 flowchart TD
     P[("findings: review report · scanner output")] --> T
     T["triage-findings<br/><i>verify · decide · select next batch</i>"] -- "next batch" --> L
-    S[/"spec / feature request"/] --> L
+    T -- "large work" --> TD
+    S[/"spec / feature request"/] -- "large work" --> TD
+    S -- "otherwise" --> L
+    TD["task-decomposition<br/><i>contract · DAG · plan check · waves</i>"] -- "parallel units, rolling" --> L
     L["implement-review-fix-loop<br/><i>implement → gate → review → fix, until clean</i>"] -- "implement / fix items" --> F
     F["tiered-fanout<br/><i>difficulty → model tier, one owner per file</i>"] -- "reports, tiers, escalations" --> L
     F --> H["Light · haiku"] & M["Standard · sonnet"] & D["Deep · opus"]
@@ -295,8 +339,10 @@ flowchart TD
     O["optimize<br/><i>profile → change → measure</i>"] -- "every accepted change" --> L
 ```
 
-- Calls run one way: `triage-findings` → `implement-review-fix-loop` → `tiered-fanout`. The
-  only path back up is `backlog.md`, which triage reads to select the next batch.
+- Calls run one way: `triage-findings` or a spec → `task-decomposition` (large work only) →
+  `implement-review-fix-loop` → `tiered-fanout`. The only path back up is `backlog.md`, which
+  triage reads to select the next batch. `task-decomposition` writes no code: it plans and checks
+  the steps; the loop runs each step as one unit.
 - Inside the loop, `tiered-fanout` does the implement and fix steps; its agents never
   commit, and the loop owns the gate and the re-review. Outside the loop it only runs
   tests, the gate or deployments; every code or doc change goes through the loop.
@@ -314,7 +360,7 @@ These run through every skill:
 | **Every change goes through the develop loop** | No change of any size lands without `implement-review-fix-loop`'s gate and review; only runs that change no files, and discarded `optimize` experiments, bypass it. |
 | **Ask, don't guess** | Spawned agents that are unsure or blocked ask the orchestrator instead of working around the problem. |
 | **Cheapest adequate model** | Work is tiered by difficulty; a struggling agent, two failed fixes at one tier, a reviewer's `TIER: up` or the orchestrator's call moves the item one tier up instead of retrying it at the same one. Reviewers always run on the strongest model. |
-| **One owner per file** | Parallel work is partitioned so no two agents ever edit the same file. |
+| **One owner per file** | Parallel work is partitioned so no two agents edit the same file at once; with a plan, shared docs, tests and registration lines are edited at fixed anchors and merged at integration. |
 | **Decisions are written down** | Open questions are settled before code; rejects, deferrals and accepted trade-offs carry their reasons. |
 | **Loops must converge** | Explicit stop conditions, round caps and backlogs instead of endless polishing. |
 | **Less code wins** | Size is measured every round; deletion comes before addition; a restructure that leaves simpler code is proposed to the user, never taken unilaterally. |
@@ -330,13 +376,17 @@ that the procedure now guards against.
 ├── .claude-plugin/
 │   └── marketplace.json            # marketplace catalogue (name: precedentlabs-skills)
 ├── scripts/
-│   └── lint.py                     # consistency lint: agent bodies, versions and descriptions, § references, model ids, BOMs
+│   ├── lint.py                     # consistency lint: agent bodies, versions and descriptions, § references, model ids, BOMs
+│   └── test_plan_check.py          # unit tests for plan_check.py (stdlib unittest)
 └── plugins/
     ├── develop-loop/
     │   ├── .claude-plugin/plugin.json
     │   ├── agents/                 # dl-implementer-light|standard|deep, dl-reviewer, dl-architect, dl-runner
     │   └── skills/
     │       ├── triage-findings/SKILL.md
+    │       ├── task-decomposition/
+    │       │   ├── SKILL.md
+    │       │   └── plan_check.py   # step-card checker: conflicts, waves, critical path
     │       ├── implement-review-fix-loop/
     │       │   ├── SKILL.md
     │       │   └── prompts.md      # reviewer / re-review / minor-sweep templates
