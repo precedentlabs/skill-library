@@ -4,9 +4,16 @@
 Usage: python3 plan_check.py PLAN [--repo DIR]
 
 DIR (default: the current directory) is where Touches paths are resolved. Prints one line
-per fact, errors first (`error ...`, `conflict ...`), then `plan:`, `W<n>`, `cards`, and the
-`hot` warnings. Exit 0 when there is no error, 1 on any error, 2 on a usage error.
-Standard library only.
+per fact, errors first (`error ...`, `conflict ...`), then `plan:`, `W<n>`, the `hot`
+warnings and, when it rewrote the file, `stamped <k> headings`. Exit 0 when there is no
+error, 1 on any error, 2 on a usage error or an unreadable or unwritable plan.
+
+Every run also rewrites the file in place when a line-count stamp is missing or stale:
+the `# Plan:` title and each `#### Sxx` heading end in ` \u00b7 <n> lines` (title: through
+the header's last non-blank line; card: through the card's last non-blank line). Lines
+split on "\n" only (as grep does); a trailing "\r" per line and the trailing newline are
+kept. A leading UTF-8 BOM is dropped (grep's `^# Plan:` cannot match behind it; this alone
+triggers the rewrite and prints `dropped BOM`). Standard library only.
 """
 
 import argparse
@@ -15,8 +22,10 @@ import re
 import sys
 from pathlib import Path
 
-HEADING = re.compile(r"^#### (S\d+[a-z]?) \u00b7 (.+)$")
+HEADING = re.compile(r"^#### (S\d+[a-z]?) \u00b7 (.+?)(?: \u00b7 (\d+) lines)?$")
+TITLE = re.compile(r"^# Plan:(.*?)(?: \u00b7 \d+ lines)?$")
 NEAR = re.compile(r"^#+\s*S\d+")
+POINTER = re.compile(r"^(# Plan:|#### S\d+[a-z]? )")
 FENCE = re.compile(r"^\s*(`{3,})")
 BULLET = re.compile(r"^- \*\*(.+?)\*\*")
 PATH = re.compile(r"`([^`]+)`(?:\s*\((new|mention|after(?:`[^`]*`|[^)`])*)\))?")
@@ -24,16 +33,18 @@ REQUIRED = ("Do", "Tests", "Done when")
 
 
 class Card:
-    def __init__(self, cid, start):
-        self.id, self.start, self.end = cid, start, start
+    def __init__(self, cid, title, start):
+        self.id, self.title, self.start, self.end = cid, title, start, start
         self.bullets = {}
         self.deps = []
         self.paths = []  # (path, note) with note in "", "new", "mention", "after ..."
 
 
 def parse(lines):
-    """(cards, heading errors, header end). `start`/`end` are 1-based, `end` is the last non-blank line."""
+    """(cards, heading errors, header end, title). `title` is (line number, text after "# Plan:") or None.
+    Numbers are 1-based, `end` is the last non-blank line."""
     cards, bad, card, bullet, fence, header_end = [], [], None, None, None, 0
+    title, plans, first = None, 0, None
     for n, line in enumerate(lines, 1):
         was_open, tick = fence is not None, FENCE.match(line)
         if tick and not was_open:
@@ -41,11 +52,22 @@ def parse(lines):
         elif tick and was_open and len(tick.group(1)) >= fence[0] and line.strip() == tick.group(1):
             fence = None
         fenced = was_open or fence is not None
+        if fenced and POINTER.match(line):
+            bad.append("error line %d: fenced line matches a card pointer grep; indent or reword it" % n)
+        if first is None and line.strip():
+            first = n
+        t = None if fenced else TITLE.match(line)
+        if t:
+            plans += 1
+            if plans > 1:
+                bad.append('error line %d: second "# Plan:" line' % n)
+            elif not cards:
+                title = (n, t.group(1))
         m = None if fenced else HEADING.match(line)
         if not cards and not m and line.strip():
             header_end = n
         if m:
-            card, bullet = Card(m.group(1), n), None
+            card, bullet = Card(m.group(1), m.group(2), n), None
             cards.append(card)
         elif not fenced and line.startswith("#"):
             card = bullet = None
@@ -62,9 +84,13 @@ def parse(lines):
             card.end = n
     if fence:
         bad.append("error line %d: unclosed ``` fence" % fence[1])
+    if cards and title is None:
+        bad.insert(0, 'error: no "# Plan:" title line before the first card')
+    elif title and first < title[0]:
+        bad.insert(0, 'error line %d: text before the "# Plan:" title' % first)
     for card in cards:
         fill(card)
-    return cards, bad, header_end
+    return cards, bad, header_end, title
 
 
 def fill(card):
@@ -221,10 +247,21 @@ def hot(cards, feet):
             for p, ids in owners.items() if len(ids) >= 3 and len(ids) * 3 > len(cards)]
 
 
+def stamp(lines, cards, header_end, title):
+    """`lines` with the title and every card heading ending in its current ` \u00b7 <n> lines`."""
+    out = list(lines)
+    if title:
+        out[title[0] - 1] = "# Plan:%s \u00b7 %d lines" % (title[1], header_end - title[0] + 1)
+    for c in cards:
+        out[c.start - 1] = "#### %s \u00b7 %s \u00b7 %d lines" % (c.id, c.title, c.end - c.start + 1)
+    return out
+
+
 def check(lines, repo):
-    cards, bad, header_end = parse(lines)
+    """(output lines, failed, `lines` with stamps refreshed)."""
+    cards, bad, header_end, title = parse(lines)
     if not cards:
-        return bad + ["error: no cards"], True
+        return bad + ["error: no cards"], True, lines
     anc, first = ancestors(cards)
     feet = [footprint(c) for c in cards]
     structural = bad + structural_errors(cards, first)
@@ -236,9 +273,7 @@ def check(lines, repo):
         out.append("plan: %d steps \u00b7 %d waves \u00b7 critical path %s" % (len(cards), max(wave), "\u2192".join(path)))
         for w in range(1, max(wave) + 1):
             out.append("W%d %s" % (w, " ".join(c.id for c, cw in zip(cards, wave) if cw == w)))
-    spans = ["%s %d-%d" % (c.id, c.start, c.end) for c in cards]
-    out.append("cards " + " \u00b7 ".join((["header 1-%d" % header_end] if header_end else []) + spans))
-    return out + hot(cards, feet), bool(errors)
+    return out + hot(cards, feet), bool(errors), stamp(lines, cards, header_end, title)
 
 
 def main(argv):
@@ -247,12 +282,27 @@ def main(argv):
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="directory Touches paths resolve against")
     args = parser.parse_args(argv[1:])
     try:
-        lines = Path(args.plan).read_text(encoding="utf-8-sig").splitlines()
+        raw = Path(args.plan).read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         print("plan_check.py: cannot read %s: %s" % (args.plan, exc), file=sys.stderr)
         return 2
-    out, failed = check(lines, args.repo)
+    bom = raw.startswith("\ufeff")
+    raw_lines = (raw[1:] if bom else raw).split("\n")
+    lines = [line[:-1] if line.endswith("\r") else line for line in raw_lines]
+    out, failed, stamped = check(lines, args.repo)
     print("\n".join(out))
+    changed = sum(a != b for a, b in zip(lines, stamped))
+    if changed or bom:
+        data = "\n".join(s + ("\r" if r.endswith("\r") else "") for s, r in zip(stamped, raw_lines))
+        try:
+            Path(args.plan).write_bytes(data.encode("utf-8"))
+        except OSError as exc:
+            print("plan_check.py: cannot write %s: %s" % (args.plan, exc), file=sys.stderr)
+            return 2
+        if changed:
+            print("stamped %d headings" % changed)
+        if bom:
+            print("dropped BOM")
     return 1 if failed else 0
 
 

@@ -7,6 +7,7 @@ Each test writes a plan and the repo files it references into a temporary direct
 runs the checker as a subprocess. Standard library only.
 """
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -36,18 +37,28 @@ class PlanCheck(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name)
+        self.plan = self.repo / "x.plan.md"
 
-    def run_plan(self, *cards, files=("src/a.rs",), body=None, header=HEADER):
+    def run_file(self, data, files=("src/a.rs",)):
+        """Write `data` (bytes; None keeps the current file) as the plan, run the checker on it; returns (exit code, output lines)."""
         for f in files:
             (self.repo / f).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / f).write_text("")
-        plan = self.repo / "x.plan.md"
-        plan.write_text(header + "\n" + ("\n\n".join(cards) if body is None else body) + "\n", encoding="utf-8")
+        if data is not None:
+            self.plan.write_bytes(data)
         r = subprocess.run(
-            [sys.executable, str(CHECKER), str(plan), "--repo", str(self.repo)],
+            [sys.executable, str(CHECKER), str(self.plan), "--repo", str(self.repo)],
             capture_output=True, text=True, encoding="utf-8",
         )
         return r.returncode, r.stdout.splitlines()
+
+    def run_plan(self, *cards, files=("src/a.rs",), body=None, header=HEADER):
+        text = header + "\n" + ("\n\n".join(cards) if body is None else body) + "\n"
+        return self.run_file(text.encode("utf-8"), files)
+
+    def stamped(self):
+        """The plan's lines, split on "\n" only; the last element is what follows the final newline."""
+        return self.plan.read_bytes().decode("utf-8").split("\n")
 
     def test_valid_plan(self):
         code, out = self.run_plan(
@@ -60,7 +71,7 @@ class PlanCheck(unittest.TestCase):
         self.assertEqual(out, [
             "plan: 4 steps \u00b7 3 waves \u00b7 critical path S01\u2192S02\u2192S04",
             "W1 S01", "W2 S02 S03", "W3 S04",
-            "cards header 1-3 \u00b7 S01 5-10 \u00b7 S02 12-17 \u00b7 S03 19-24 \u00b7 S04 26-31",
+            "stamped 5 headings",
         ])
 
     def test_unknown_dep(self):
@@ -207,25 +218,29 @@ class PlanCheck(unittest.TestCase):
 
     def test_card_ends_at_other_heading(self):
         code, out = self.run_plan(body=card("S01") + "\n\n## Notes\nsome text\n- **Do** stray")
-        self.assertEqual((code, out[-1]), (0, "cards header 1-3 \u00b7 S01 5-10"))
+        self.assertEqual(code, 0)
+        self.assertIn("#### S01 \u00b7 Title S01 \u00b7 6 lines", self.stamped())
 
     def test_fenced_lines_do_not_end_a_card(self):
-        fence = "- **Tests** assert it\n```sh\n# comment\n#### S09 \u00b7 fake\n```"
+        fence = "- **Tests** assert it\n```sh\n# comment\n```"
         code, out = self.run_plan(card("S01").replace("- **Tests** assert it", fence))
-        self.assertEqual((code, out[-1]), (0, "cards header 1-3 \u00b7 S01 5-14"))
+        self.assertEqual(code, 0)
+        self.assertIn("#### S01 \u00b7 Title S01 \u00b7 9 lines", self.stamped())
 
     def test_unclosed_fence_is_an_error(self):
         do = "- **Do** copy:\n```rust\nfn x() {}"
         code, out = self.run_plan(card("S01").replace("- **Do** change it", do), card("S02", touches="`src/b.rs` (new)"))
         self.assertEqual(code, 1)
-        self.assertEqual(out[0], "error line 8: unclosed ``` fence")
+        self.assertEqual(out[0], "error line 14: fenced line matches a card pointer grep; indent or reword it")
+        self.assertEqual(out[1], "error line 8: unclosed ``` fence")
         self.assertFalse([l for l in out if l.startswith("plan:")])
 
     def test_fence_closes_only_on_a_long_enough_fence(self):
         do = "- **Do** snippet:\n````md\n```sh\n# c\n````"
         code, out = self.run_plan(card("S01").replace("- **Do** change it", do), card("S02", touches="`src/b.rs` (new)"))
         self.assertEqual(code, 0)
-        self.assertIn("S01 5-14 \u00b7 S02 16-21", out[-1])
+        self.assertEqual([l for l in self.stamped() if l.startswith("####")],
+                         ["#### S01 \u00b7 Title S01 \u00b7 10 lines", "#### S02 \u00b7 Title S02 \u00b7 6 lines"])
 
     def test_fenced_bullet_is_not_a_bullet(self):
         do = "- **Do** md:\n```md\n- **Depends** S99 \u00b7 **Touches** `src/zz.rs`\n```"
@@ -274,9 +289,110 @@ class PlanCheck(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertFalse([l for l in out if l.startswith("hot")])
 
-    def test_header_omitted_when_empty(self):
+    def test_missing_title_is_an_error(self):
+        want = 'error: no "# Plan:" title line before the first card'
         code, out = self.run_plan(card("S01"), header="")
-        self.assertEqual((code, out[-1]), (0, "cards S01 2-7"))
+        self.assertEqual((code, out[0]), (1, want))
+        self.assertFalse([l for l in out if l.startswith("plan:")])
+        code, out = self.run_plan(body=card("S01") + "\n\n# Plan: late", header="")
+        self.assertEqual((code, out[0]), (1, want))
+        self.assertFalse([l for l in out if "second" in l])
+
+    def test_second_title_line_is_an_error(self):
+        code, out = self.run_plan(card("S01"), header=HEADER + "# Plan: again\n")
+        self.assertEqual((code, out[0]), (1, 'error line 4: second "# Plan:" line'))
+
+    def test_fenced_pointer_lookalikes_are_errors(self):
+        want = "error line 9: fenced line matches a card pointer grep; indent or reword it"
+        for inner in ("#### S02 \u00b7 x", "#### S02a \u00b7 x", "# Plan: y"):
+            fence = "- **Do** md:\n```md\n%s\n```" % inner
+            code, out = self.run_plan(card("S01").replace("- **Do** change it", fence))
+            self.assertEqual((code, [l for l in out if l.startswith("error")]), (1, [want]), inner)
+            self.assertFalse([l for l in out if l.startswith("plan:")])
+            self.assertEqual(self.stamped()[8], inner)
+        for inner in ("  #### S02 \u00b7 x", "#### S02", "  # Plan: y", "## Plan: y"):
+            fence = "- **Do** md:\n```md\n%s\n```" % inner
+            code, out = self.run_plan(card("S01").replace("- **Do** change it", fence))
+            self.assertEqual((code, [l for l in out if l.startswith("error")]), (0, []), inner)
+            self.assertEqual(self.stamped()[8], inner)
+
+    def test_stamps_a_fresh_plan(self):
+        code, out = self.run_plan(card("S01"), card("S02", "S01", "`src/b.rs` (new)"))
+        self.assertEqual((code, out[-1]), (0, "stamped 3 headings"))
+        text = self.stamped()
+        self.assertEqual(text[0], "# Plan: demo \u00b7 3 lines")
+        self.assertEqual([l for l in text if l.startswith("####")],
+                         ["#### S01 \u00b7 Title S01 \u00b7 6 lines", "#### S02 \u00b7 Title S02 \u00b7 6 lines"])
+        self.assertEqual(len(text), 3 + 1 + 6 + 1 + 6 + 1)
+
+    def test_second_run_changes_nothing(self):
+        self.run_plan(card("S01"), card("S02", "S01", "`src/b.rs` (new)"))
+        first = self.plan.read_bytes()
+        os.utime(self.plan, ns=(10**18, 10**18))
+        code, out = self.run_file(None)
+        self.assertEqual(code, 0)
+        self.assertFalse([l for l in out if l.startswith(("stamped", "error", "dropped"))])
+        self.assertEqual(self.plan.read_bytes(), first)
+        self.assertEqual(self.plan.stat().st_mtime_ns, 10**18)
+
+    def test_stale_stamp_is_rewritten(self):
+        stale = card("S01").replace("Title S01", "Title S01 \u00b7 99 lines")
+        title = "# Plan: demo \u00b7 3 lines"
+        code, out = self.run_plan(stale, header=HEADER.replace("# Plan: demo", title))
+        self.assertEqual((code, out[-1]), (0, "stamped 1 headings"))
+        text = self.stamped()
+        self.assertEqual((text[0], text[4]), (title, "#### S01 \u00b7 Title S01 \u00b7 6 lines"))
+
+    def test_title_span_counts_blank_lines_inside_the_header(self):
+        body = "\n# Plan: demo\n\nDecision record: none\nShared files: none\n\n" + card("S01") + "\n"
+        code, out = self.run_file(body.encode("utf-8"))
+        self.assertEqual((code, out[-1]), (0, "stamped 2 headings"))
+        self.assertEqual(self.stamped()[1], "# Plan: demo \u00b7 4 lines")
+
+    def test_text_before_the_title_is_an_error(self):
+        code, out = self.run_plan(card("S01"), header="\n\nintro\n" + HEADER)
+        self.assertEqual((code, out[0]), (1, 'error line 3: text before the "# Plan:" title'))
+
+    def test_stamps_even_when_there_are_errors(self):
+        code, out = self.run_plan(card("S01", "S99"))
+        self.assertEqual((code, out[-1]), (1, "stamped 2 headings"))
+        self.assertIn("#### S01 \u00b7 Title S01 \u00b7 6 lines", self.stamped())
+
+    def test_line_endings_and_final_newline_are_kept(self):
+        before = HEADER + "\n" + card("S01")
+        after = HEADER.replace("demo", "demo \u00b7 3 lines") + "\n" + card("S01").replace("Title S01", "Title S01 \u00b7 6 lines")
+        for eol in (b"\n", b"\r\n"):
+            for tail in (b"", b"\n"):
+                code, out = self.run_file(before.encode("utf-8").replace(b"\n", eol) + tail.replace(b"\n", eol))
+                self.assertEqual((code, out[-1]), (0, "stamped 2 headings"))
+                self.assertEqual(self.plan.read_bytes(), after.encode("utf-8").replace(b"\n", eol) + tail.replace(b"\n", eol))
+
+    def test_bom_is_dropped(self):
+        stamped = HEADER.replace("demo", "demo \u00b7 3 lines") + "\n" + card("S01").replace("Title S01", "Title S01 \u00b7 6 lines") + "\n"
+        code, out = self.run_file(b"\xef\xbb\xbf" + stamped.encode("utf-8"))
+        self.assertEqual((code, out[-1]), (0, "dropped BOM"))
+        self.assertFalse([l for l in out if l.startswith("stamped")])
+        self.assertEqual(self.plan.read_bytes(), stamped.encode("utf-8"))
+        code, out = self.run_file(b"\xef\xbb\xbf" + HEADER.encode("utf-8") + b"\n" + card("S01").encode("utf-8"))
+        self.assertEqual(out[-2:], ["stamped 2 headings", "dropped BOM"])
+        self.assertFalse(self.plan.read_bytes().startswith(b"\xef\xbb\xbf"))
+
+    def test_only_newline_splits_lines(self):
+        marks = card("S01").replace("- **Do** change it", "- **Do** a\u2028b\x0cc\n  foo\x0c#### S02 \u00b7 T")
+        code, out = self.run_plan(marks)
+        self.assertEqual((code, out[0]), (0, "plan: 1 steps \u00b7 1 waves \u00b7 critical path S01"))
+        self.assertIn("#### S01 \u00b7 Title S01 \u00b7 7 lines", self.stamped())
+        self.assertEqual(self.stamped()[7], "  foo\x0c#### S02 \u00b7 T")
+
+    def test_checkpoint_and_dots_in_titles_survive_stamping(self):
+        s1 = card("S01").replace("Title S01", "Do things [checkpoint]")
+        s2 = card("S02", touches="`src/b.rs` (new)").replace("Title S02", "Fix a \u00b7 b notes")
+        code, out = self.run_plan(s1, s2)
+        self.assertEqual((code, out[0]), (0, "plan: 2 steps \u00b7 1 waves \u00b7 critical path S01"))
+        self.assertEqual([l for l in self.stamped() if l.startswith("####")],
+                         ["#### S01 \u00b7 Do things [checkpoint] \u00b7 6 lines", "#### S02 \u00b7 Fix a \u00b7 b notes \u00b7 6 lines"])
+        code, out = self.run_file(self.plan.read_bytes())
+        self.assertEqual((code, [l for l in out if l.startswith(("error", "stamped"))]), (0, []))
 
     def test_empty_plan(self):
         code, out = self.run_plan(body="no cards here")
