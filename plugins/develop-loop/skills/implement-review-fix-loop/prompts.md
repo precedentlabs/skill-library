@@ -15,6 +15,7 @@ Map the code for <feature / decision-record ids>: files, symbols and file:line f
 implementer needs. Change nothing. End with `## Redesign signals`: crates/packages/modules
 the change touches (count); modules where the feature's concern is mixed with others;
 existing mechanisms the feature overlaps or works around; who owns the feature's data.
+Then `## Hot files`: files most changes of this feature must touch, with counts (used by `task-decomposition` §3).
 ```
 
 ## Architecture map (`dl-architect`, map mode)
@@ -34,7 +35,7 @@ Mode: rethink. Unit <name>, round <N>. Worktree <path>, base <sha>.
 Diff: `git -C <path> diff <base>`; size so far: code <+A −R>, tests <+A −R>.
 Trigger: <reviewer's DESIGN line, verbatim>. Scope: code the diff and these findings touch.
 Open findings: <ids + one line each>. Accepted fixes: <ids>.
-Architecture map: <path | none>. Contract: <docs>. Repo rules: <absolute path>.
+Architecture map: <path | none>. Contract: <docs | card pointer>. Repo rules: <absolute path>.
 Other units and their files: <list>.
 ```
 
@@ -42,7 +43,7 @@ Other units and their files: <list>.
 
 ```
 Unit <name>, round 1. Worktree <path>, base <sha>.
-Diff: `git -C <path> diff <base>`. Contract: <docs>. Other units (ignore): <list>.
+Diff: `git -C <path> diff <base>`. Contract: <docs | card pointer>. Other units (ignore): <list>.
 Repo rules: <absolute path of the rules file>.
 Bar: critical/major/minor all count; nits are optional.
 Mode: <feature | simplify: lenses Intent, Correctness (behaviour preserved), Simplicity, Duplication>.

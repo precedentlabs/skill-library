@@ -7,18 +7,20 @@ description: Use when implement-review-fix-loop dispatches implement or fix work
 
 Goal: run decided work through parallel subagents without file collisions, wasted model spend, silent guessing, or a gate failing at the end.
 
-Hierarchy: `triage-findings` selects batch → `implement-review-fix-loop` implements, reviews, fixes it → this skill does implement and fix work. Calls nothing above it.
+Hierarchy: `triage-findings` selects batch → `task-decomposition` splits large work into step cards → `implement-review-fix-loop` implements, reviews, fixes it → this skill does implement and fix work. Calls nothing above it.
 
 - **Inside the loop** (all implementation work): subagents never commit; parent dispatches fixes, applies none itself outside the cases listed at top of `implement-review-fix-loop`; loop's per-round triage supplies decisions (§1); loop runs gate (§7 lists expected fallout); §8 feeds loop's report.
 - **Standalone: runs only.** Without the loop, use only for runner tasks changing no files (tests, gate, deployments). Any code or doc change, even one-line fix, goes through `implement-review-fix-loop`.
 
 ## 1. Inputs: decided work items
 
-Work item: development unit (spec + binding decisions), fix (finding + decision taken on it), or operational run (tests, gate, deployment). Every item arrives decided: no open design question goes to a subagent. Development units and fixes: loop's orchestrator decides. Standalone run: exact commands are the decision.
+Work item: development unit (spec + binding decisions; a step card of `task-decomposition` §5 is one, decided), fix (finding + decision taken on it), or operational run (tests, gate, deployment). Every item arrives decided: no open design question goes to a subagent. Development units and fixes: loop's orchestrator decides. Standalone run: exact commands are the decision.
 
 Contract mismatch with two valid resolutions (fix code vs. fix docs) → pick conservative one, state it in task, say so in report.
 
 ## 2. Classify difficulty → model tier
+
+Orchestrator classifies by its own judgement of difficulty; the rows below and the up/down-one-tier bullets are incomplete examples that guide when unsure, not rules.
 
 |Tier|Work|
 |---|---|
@@ -51,6 +53,7 @@ Deep has no step above. Any trigger at Deep (struggle handoff, second failed fix
 - Docs several items touch (README, AGENTS.md) belong to **one docs task or the parent**, never to code tasks. Code tasks *report the wording* they need instead of editing the doc.
 - Item forcing a minimal edit in another task's file (e.g. new struct field at a call site): allow explicitly, require agent to report it.
 - Unify items sharing a mechanism into one task (e.g. two fixes in one module that must not be designed separately).
+- With a plan (`task-decomposition` §4), instead of the first two bullets: cards' Touches are the ownership table; unordered cards share only paths both list with distinct `(after …)` anchors (else checker conflict, `task-decomposition` §6) and header `Shared files:` registration lines, merged at integration.
 - Runners (tests, gate, deploy) own no files.
 
 ## 4. Spawn the tier's agent with a self-contained task
@@ -77,6 +80,7 @@ Spawn agent for item's tier; escalation (§2) spawns next one up. Task prompt ca
 
 ```
 # Target
+Card: <pointer line, `task-decomposition` §7>   (optional)
 Worktree `<absolute path>`. Spec: <decision/doc ids>. Files you may edit: <list>. Environment: <can build and run tests | cannot: report breaks>.
 Repo rules: <absolute path of the rules file>.
 Other owners (do not touch): <list>. Non-goals: <list>.
@@ -93,10 +97,13 @@ Size: <net code and test lines | net-negative>; measure with `git diff --numstat
 
 Constraints making a change correct go in `# Change`, verbatim ("refused attempts must not count toward the throttle", "Claude-Code-shaped bodies must pass byte for byte").
 
+With `Card:` (`task-decomposition` §7) the header and card replace Spec, Files you may edit, `Size:`, `# Change`, `# Tests` and `# Acceptance`; Other owners and Non-goals drop (Touches is the fence). The prompt adds only worktree, base sha, environment, repo rules, active bar; header supplies Test pathspec, card supplies Size.
+
 **Fix to a live session.** Fix goes back to the live implementer session owning its files (keeps context) only when all hold: session's tier equals fix's tier (§2); fix is in code that session wrote; no escalation trigger (§2) applies to item; session's context still small (under about 100k tokens). Otherwise spawn fresh agent at fix's own tier or, when a trigger applies, at tier §2 sets. Fresh fixer gets Target lines below; reused session gets only the round. Harness cannot message a running or idle subagent → spawn fresh one same way.
 
 ```
 # Target (fresh fixer only)
+Card: <pointer line, `task-decomposition` §7>   (optional; the `dl-probe` files below stay editable)
 Worktree `<absolute path>`. Files you may edit: <list, including the `dl-probe` files below>. Environment: <can build and run tests | cannot: report breaks>. Diff so far:
 `git -C <worktree> diff <base>`. Previous report: <attached>.
 Repo rules: <absolute path of the rules file>.

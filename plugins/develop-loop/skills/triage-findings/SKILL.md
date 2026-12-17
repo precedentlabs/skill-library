@@ -107,6 +107,7 @@ Rows left out stay in table as `queued` with their order; table, not memory, is 
 After user approves table and batch (request already asking to fix, e.g. "triage and fix" or "fix the ones worth fixing", approves Fix now and Quick sweep rows; ask only Needs decision items, §5):
 
 - batch → `implement-review-fix-loop` with loop's stop bar: severity bar user named for the loop, else its default (no critical, major, or minor). Selection bar given to triage (e.g. "security only") only filters rows here; never passed to loop. Nothing handed straight to fixers ⇒ every fix gets review;
+- batch the loop's decomposition check (`implement-review-fix-loop` §0) judges large → through `task-decomposition` first, then the loop;
 - when loop ends, triage only what is new (its backlog entries and out-of-scope findings, plus anything fixes introduced), merge into queue, select next batch. Show new rows and next batch for approval; rows already approved and queued need no second approval. Stop when queue empty or user stops;
 - do not reopen rejected items unless reporter shows why reason is wrong;
 - keep the table: record of what was decided and why.
