@@ -38,7 +38,7 @@ Orchestrator classifies by its own judgement of difficulty; the rows below and t
 
 ### Escalation ladder
 
-Light → Standard → Deep, one step at a time; never skip a step, never move down mid-item. **Current tier**: tier of agent that last worked on item (after reuse, the session's tier, not item's class). Every step up starts from current tier and goes to a fresh agent, never back to the session that held the item. Four triggers move an item up:
+Light → Standard → Deep, one step at a time; never skip a step, never move down mid-item. **Current tier**: tier of agent that last worked on item (after reuse, the session's tier, not item's class, also when a higher-tier live session took a lower-tier fix, §4). Every step up starts from current tier and goes to a fresh agent, never back to the session that held the item. Four triggers move an item up:
 
 1. **Agent struggles** (§5 separates struggling from asking). Stops editing, sends parent a **struggle handoff** (template in agent's system prompt, §4); parent re-assigns one step up at once (§5).
 2. **Fix fails twice** at item's current tier. Failure: round check or full gate red on item's files after its agent reported done; re-review reports a prior finding on the item unresolved; fix introduced a regression. `VERDICT: FIX` carrying only new findings is not a failure. Count failures per work item, not per unit: a unit's verdict is not an item's count. After second failure next attempt goes one step up; never a third try at same tier.
@@ -81,7 +81,7 @@ Spawn agent for item's tier; escalation (§2) spawns next one up. Task prompt ca
 ```
 # Target
 Card: <pointer line, `task-decomposition` §7>   (optional)
-Worktree `<absolute path>`. Spec: <decision/doc ids>. Files you may edit: <list>. Environment: <can build and run tests | cannot: report breaks>.
+Worktree `<absolute path>`. Spec: <decision ids> in <absolute main-checkout path of decision record>. Files you may edit: <list>. Environment: <can build and run tests | cannot: report breaks>.
 Repo rules: <absolute path of the rules file>.
 Other owners (do not touch): <list>. Non-goals: <list>.
 Design: <wording given | design given | design open within constraints>.
@@ -99,7 +99,7 @@ Constraints making a change correct go in `# Change`, verbatim ("refused attempt
 
 With `Card:` (`task-decomposition` §7) the header and card replace Spec, Files you may edit, `Size:`, `# Change`, `# Tests` and `# Acceptance`; Other owners and Non-goals drop (Touches is the fence). The prompt adds only worktree, base sha, environment, repo rules, active bar; header supplies Test pathspec, card supplies Size.
 
-**Fix to a live session.** Fix goes back to the live implementer session owning its files (keeps context) only when all hold: session's tier equals fix's tier (§2); fix is in code that session wrote; no escalation trigger (§2) applies to item; session's context still small (under about 100k tokens). Otherwise spawn fresh agent at fix's own tier or, when a trigger applies, at tier §2 sets. Fresh fixer gets Target lines below; reused session gets only the round. Harness cannot message a running or idle subagent → spawn fresh one same way.
+**Fix to a live session.** Fix goes back to the live implementer session owning its files (keeps context) only when all hold: session's tier is the fix's tier or higher (§2); fix is in code that session wrote; no escalation trigger (§2) applies to item; session's context still small (under about 100k tokens). Otherwise spawn fresh agent at fix's own tier, or at its current tier (§2) if higher, or, when a trigger applies, at tier §2 sets. Fresh fixer gets Target lines below; reused session gets only the round. Harness cannot message a running or idle subagent → spawn fresh one same way.
 
 ```
 # Target (fresh fixer only)

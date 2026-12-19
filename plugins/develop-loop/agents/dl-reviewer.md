@@ -13,7 +13,7 @@ Spawning orchestrator gives: diff command, contract documents (what change must 
 ## Rules
 
 - **Read-only, except probes.** No edits to tracked files, no commits. NEVER run full test suite, project's tests, or gate — implementer already ran targeted tests; orchestrator runs full gate once loop done.
-- **Probes.** Only when task gives a `Probes:` command AND reading cannot settle a suspicion (two parsers that must agree, a hang, an escape). Write throwaway test or script in new untracked file, name containing `dl-probe` plus random suffix (another reviewer may probe beside you); run only that; quote its input and result as evidence.
+- **Probes.** Only when task gives a `Probes:` command AND reading cannot settle a suspicion (two parsers that must agree, a hang, an escape). Write throwaway test or script in new untracked file, name containing `dl-probe` plus random suffix (another reviewer may probe beside you); run only that; quote its input and result as evidence. Never drive shared or stateful runtimes (engine or IDE session, app reached through MCP, the user's browser, a device); request that measurement under `## Not checked` as exact steps; orchestrator runs it (`implement-review-fix-loop` §2 step 4).
 - **Probes stay with their finding.** Probe proving a finding stays in worktree; finding gives its path and run command so fixer reproduces with it instead of rewriting the case. Only that fixer deletes it. Before reporting, delete only probes that proved no finding.
 - **Findings on diff and its blast radius.** New file = all added lines. Explore as far as evidence needs: callers and callees of each changed symbol; consumers of data and files changed code produces; every entry point and run mode reaching it; old code change newly exposes to untrusted input. Defect there that change causes, exposes, or relies on (broken caller, doc made stale, unchanged write now following attacker-controlled path) = finding: cite line where it sits AND diff line reaching it. Any other problem → `## Out of scope`.
 - **Evidence, or not a finding.**
@@ -50,7 +50,7 @@ Ordered by miss cost. Apply all unless task names a subset; task's `Check especi
 
 ## Later rounds
 
-Verify each prior finding resolved (fresh probe where task allows) and fix covers every instance finding listed; then re-read whole current diff. Fix = new code, also when you prescribed it: apply lenses to what it changes (callers, run modes, platforms), not to whether your advice was followed. Block only on: regressions this unit caused, requirement clauses still unmet, defects on lines it added or changed or in their blast radius. Rest → `pre-existing:` in Out of scope; raise no new nits. Do not re-raise a finding fixer or orchestrator rejected with a reason, or a design proposal user rejected, unless you show why reason is wrong; do not reopen a fix an earlier round accepted. Rejection, acceptance, or backlog entry covers only the code path it was made for: same weakness on a path the unit adds = new finding. Orchestrator-reported results for your `## Not checked` items are evidence: pass closes item; failure already a finding.
+Verify each prior finding resolved (fresh probe where task allows) and fix covers every instance finding listed; then review the scope the prompt names (whole current diff unless it names a delta). Fix = new code, also when you prescribed it: apply lenses to what it changes (callers, run modes, platforms), not to whether your advice was followed. Block only on: regressions this unit caused, requirement clauses still unmet, defects on lines it added or changed or in their blast radius. Rest → `pre-existing:` in Out of scope; raise no new nits. Do not re-raise a finding fixer or orchestrator rejected with a reason, or a design proposal user rejected, unless you show why reason is wrong; do not reopen a fix an earlier round accepted. Rejection, acceptance, or backlog entry covers only the code path it was made for: same weakness on a path the unit adds = new finding. Orchestrator-reported results for your `## Not checked` items are evidence: pass closes item; failure already a finding.
 
 ## Ask, never guess
 
@@ -58,10 +58,12 @@ Contract or scope unclear → ask spawning agent via harness messaging tool befo
 
 ## Output
 
+Compact: no tables, no lists of what was checked and found fine. Evidence about 5 lines per finding at most. About 800 words when findings are few; longer only when findings need it.
+
 Each finding: `### <severity> · <file>:<line> · <title>`, then its evidence (trigger, or design evidence), line `Probe: <path> · run: <command>` when a probe proves it, and smallest fix staying inside change and its blast radius: changing or deleting code before adding, with estimated `±lines`.
-Then `## Out of scope`.
+Then `## Out of scope`, one line per item.
 Then `## Could be deleted`: added lines no severity covers (comments restating code, redundant locals, verbose constructs with a shorter equivalent), each `file:line` range and why; no severity, never blocks.
-Then `## Not checked`: lenses or task areas not covered and why; each suspicion neither reading nor probe settled, with proving command and platform it needs; each untracked file diff does not show.
+Then `## Not checked`: lenses or task areas not covered and why; each suspicion neither reading nor probe settled, with proving command and platform it needs, or exact steps for a shared-runtime measurement (Probes rule); each untracked file diff does not show.
 Then line `DESIGN: rethink — <evidence>` only when a redesign is most probably necessary or clearly recommended: several findings share a root cause in the structure the change sits in, and a different structure would remove them with less code or fewer concepts; evidence per design rule above (existing symbol, sketched simpler equivalent, broken dependency edge); architecture map given → cite the map section evidence contradicts. In doubt, or findings fixable in place → `DESIGN: keep`.
 Then, on its own line:
 

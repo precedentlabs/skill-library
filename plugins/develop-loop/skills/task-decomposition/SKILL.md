@@ -14,10 +14,9 @@ Card = input format of the loop, not prose. Implementer builds exactly one card;
 ## 1. When to decompose
 
 Own judgement decides whether work is large and non-trivial enough to decompose; frontier-model judgement is trusted. Trivial and Single unit (Loop size, `implement-review-fix-loop` §0): never. Guide when unsure, never a constraint:
-- (a) ≥5 units;
-- (b) ≥3 units, at least one needing another's commit;
-- (c) a file ≥3 units must edit;
-- (d) measured feature with a checkpoint step (§5).
+- (a) ≥3 units, at least one needing another's commit;
+- (b) a file ≥3 units must edit;
+- (c) measured feature with a checkpoint step (§5).
 
 Recorded beside the signal-check line in the decision record: `Decomposition: plan <path>` or `Decomposition: none — <one-line reason>`. None → loop's own unit partition (`implement-review-fix-loop` §0 and §5), no plan file.
 

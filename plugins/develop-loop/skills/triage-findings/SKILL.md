@@ -1,6 +1,6 @@
 ---
 name: triage-findings
-description: Use when there is a pile of findings (a review report, a backlog file, scanner or scout output, a minor sweep list) and the user asks what is worth fixing, what to fix next, or says "fix the ones worth fixing". Verifies each finding, scores value against cost and risk with explicit criteria, returns a decision per finding (fix now, quick sweep, defer, reject, needs a decision) with reasons, and selects the next batch to hand to implement-review-fix-loop. The findings source is given after the command, for example /develop-loop:triage-findings backlog.md. Not for writing the fixes themselves.
+description: Use when there is a pile of findings (a review report, a backlog file, scanner or scout output, a polish-round list) and the user asks what is worth fixing, what to fix next, or says "fix the ones worth fixing". Verifies each finding, scores value against cost and risk with explicit criteria, returns a decision per finding (fix now, quick sweep, defer, reject, needs a decision) with reasons, and selects the next batch to hand to implement-review-fix-loop. The findings source is given after the command, for example /develop-loop:triage-findings backlog.md. Not for writing the fixes themselves.
 argument-hint: 'source of findings: a file path, "last review", or pasted text; optionally a bar such as "security only"'
 ---
 
