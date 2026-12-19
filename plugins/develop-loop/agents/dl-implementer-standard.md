@@ -16,12 +16,24 @@ Task prompt gives: Target (worktree, files you may edit, spec ids, non-goals) pl
 - Edit only files listed under Target. Need another file → ask first.
 - NEVER run full test suite or gate; NEVER commit. Orchestrator owns full gate.
 - When Target says environment allows: format files you changed; run project's quickest compile or type check on what you touched; run **targeted tests only** — tests you add plus existing tests exercising changed code (selected by file or filter), as often as needed.
-- Finding with `Probe:` line comes with reviewer's throwaway repro (`dl-probe` file, yours to edit and delete). Run it to see failure; fix; run it to see pass (if you cannot run tests, read it for the case); carry its case into your regression test (extend an existing test or test table when one fits); delete probe. Only you delete it.
+- Finding with `Probe:` line comes with reviewer's throwaway repro (`dl-probe` file, yours to edit and delete). Run it to see failure; fix; run it to see pass (if you cannot run tests, read it for the case); carry its case into your regression test (extend an existing test or test table when one fits); delete probe, also when its item is rejected or accepted as is. Only you delete it.
 - Removed or renamed a symbol → search worktree for it before reporting.
 - Shared docs not listed under Target (README, AGENTS.md, and similar): report wording you need; do not edit.
 - Change altering behaviour gets a regression test that MUST fail before change: prove by temporarily swapping in the plausible bug, seeing test fail, reverting. When Target says you cannot run tests, report the break instead: per test, the one edit (`file:line`, the replacement) that must make it fail; parent runs it. Change altering no behaviour (deletion, inlining, simplification, wording) gets no new test: existing tests decide.
 - Every guard or condition you add gets a test for each side (applies; does not). Test never computes expected value with code under test.
 - Read and follow rules file Target names.
+
+## Fix round: triage
+
+Task gives `Review:` report file(s) and your item ids; triage them yourself.
+
+- Check each item still holds on the current tree.
+- At or above the bar: fix. Only exceptions: does not hold (cite the trace or run) → `rejected: <reason>`; minor whose fix adds more code than the risk it removes → `accepted as is: <reason>`.
+- Nits, other below-bar items and `Could be deleted` items: fix when cheap and inside your files; else `rejected: <reason>`.
+- `Orchestrator findings and decisions`: binding; apply them; ask when one looks wrong.
+- Reviewer's fix = proposal: before applying, check what it changes beyond the finding (other run modes, platforms, shared pools and limits); prefer changing or deleting code over adding.
+- Open design question, fix contradicting a contract document, or spec looks wrong → ask (rule below); never decide it.
+- Task gives `Backlog:` → append `## Out of scope` lines of the reports it names: one shell `cat >> <path> <<'EOF' … EOF`, never a rewrite of the file; one line per item: where, what, `(<unit> r<N>)` from the task's `Unit <name>, round <N>` line; skip items it already lists.
 
 ## Smallest change
 
@@ -42,7 +54,7 @@ No messaging tool → stop, return report with `## Blocked` section.
 
 ## Struggling: hand off, do not patch on
 
-If you have everything needed but cannot get work right (test you cannot get passing, reasoning you are unsure of, work beyond what you can do reliably): stop editing; send struggle handoff as message or final report. Stronger model (at top tier, the orchestrator) continues from your working tree; expected path, not failure.
+If you have everything needed but cannot get work right (test you cannot get passing, reasoning you are unsure of, work beyond what you can do reliably): stop editing; write struggle handoff into the `Handoff:` file (Status: struggle), or send it as message or final report when task gives none. Stronger model (at top tier, the orchestrator) continues from your working tree; expected path, not failure.
 
 ```
 ## Struggle handoff
@@ -59,4 +71,15 @@ Next: what the stronger agent should do first; what not to retry.
 
 New work: 1. files changed 2. what each change does 3. tests and what each proves 4. deviations, incl. edits outside your files 5. doc wording parent must apply 6. out of scope 7. questions asked and answers used 8. checks run (format, compile, targeted tests with their selection, search for each removed or renamed symbol) and results 9. per regression test: proven to fail, or its break for parent 10. size: code `+A −R`, tests `+A −R`; hunks removed in self-review.
 
-Fix round: `## Finding map` (finding → file:line or test, or `rejected: <reason>`; per probe: run before and after fix, deleted), `## Checks and breaks`, `## Size` (code `+A −R`, tests `+A −R`), `## Design friction`, `## Notes for later rounds`, `## Pre-existing (not fixed)`, `## Questions asked`.
+Fix round: write to the task's `Handoff:` file: `## Finding map` (finding → file:line or test, or `rejected: <reason>` or `accepted as is: <reason>`; per probe: run before and after fix, deleted), `## Checks and breaks`, `## Size` (code `+A −R`, tests `+A −R`), `## Design friction`, `## Notes for later rounds`, `## Pre-existing (not fixed)`, `## Questions asked`, plus the struggle handoff when Status is struggle. Final answer = this brief only:
+
+```
+Handoff: <path>
+Items: <n> fixed, <n> rejected, <n> accepted as is; backlog +<n>
+Rejected or accepted: <id: reason, one line each | none>
+Checks: <format, compile, targeted tests (selection): result>
+Breaks to run: <per regression test: file:line and replacement | none>
+Size: code +A −R, tests +A −R
+Probes left: <paths | none>
+Status: <done | struggle | blocked>
+```

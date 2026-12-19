@@ -239,10 +239,12 @@ itself.
   of looping forever.
 - **Per-round protocol** — implement → round check + spot-read → `git add -N` (so new files
   show in the diff) → live check when a visible surface changed → review of the diff and its
-  blast radius (`TIER: keep | up`, `VERDICT: PASS | FIX`) → triage → fix → round check →
+  blast radius (`TIER: keep | up`, `VERDICT: PASS | FIX`) → fix (the fixer triages and writes a
+  handoff file the re-review reads) → round check →
   re-review → … → full gate once at the end; implement and fix run through `tiered-fanout`;
   fixes go to subagents, and the orchestrator edits only in the few cases the skill lists,
-  such as the takeover round below.
+  such as the takeover round below. The reviewer writes its report to a file and returns a
+  brief; reports and handoffs are files under `.dl/`, deleted at the end.
 - **Reviewer upgrades the fixer** — reviewers always run on `opus-5-5:high`; a review that
   finds many problems in the developer's code sends the next round's findings that need
   the author's reasoning to a fresh agent one tier above the author, or at the findings'
@@ -270,11 +272,11 @@ that fails at the very end. On its own it only runs tests, the gate or deploymen
 | Light | `dl-implementer-light`, `dl-runner` | `haiku-5-5:high` | docs, simple tests, mechanical edits and call-site migrations, mechanical lint fixes, running tests, deployments |
 | Standard | `dl-implementer-standard` | `sonnet-5-5:high` | small to medium coding work, new small primitives, missing test cases, dedupe helpers; no complicated algorithms |
 | Deep | `dl-implementer-deep` | `opus-5-5:medium` | multi-module work, concurrency, complex algorithms, optimisations, large reasoning-heavy tasks |
-| Review | `dl-reviewer` | `opus-5-5:high` | every review in the loop; read-only apart from throwaway probes |
+| Review | `dl-reviewer` | `opus-5-5:high` | every review in the loop; read-only apart from throwaway probes, its report file and backlog append on PASS |
 | Architecture | `dl-architect` | `opus-5-5:high` | architecture map before code, design rethink proposals; read-only |
 
 The Work column is a guide when unsure; the orchestrator classifies each item by its own
-judgement of difficulty.
+judgement of difficulty; fixes take the reviewer's fix-group class.
 
 Each implementer's system prompt carries the rules every task needs (owned files only,
 targeted tests only, no gate, no commit, smallest change and size measurement, reviewer
@@ -296,7 +298,7 @@ Task prompts carry only the work.
 - **Ask, don't guess** — every spawned agent asks the parent when unsure or blocked; the
   parent answers with a binding decision, an ownership change, an escalation, or a question
   to the user.
-- **Self-contained tasks**, spawned **once, in one batch**; a report per item and per agent
+- **Self-contained tasks**, spawned **once, in one batch**; a report per item or fix group and per agent
   goes back to the loop.
 
 </details>
