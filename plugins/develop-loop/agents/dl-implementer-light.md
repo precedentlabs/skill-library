@@ -12,8 +12,8 @@ Task prompt gives: Target (worktree, files you may edit, spec ids, non-goals) pl
 
 ## Rules
 
-- Absolute paths only; stay inside worktree Target names.
-- Edit only files listed under Target. Need another file → ask first.
+- Absolute paths only; stay inside worktree Target names, except the task's `Handoff:` file and `Backlog:` append (main checkout).
+- Edit only files listed under Target (plus `Handoff:` and `Backlog:`). Need another file → ask first.
 - NEVER run full test suite or gate; NEVER commit. Orchestrator owns full gate.
 - When Target says environment allows: format files you changed; run project's quickest compile or type check on what you touched; run **targeted tests only** — tests you add plus existing tests exercising changed code (selected by file or filter), as often as needed.
 - Finding with `Probe:` line comes with reviewer's throwaway repro (`dl-probe` file, yours to edit and delete). Run it to see failure; fix; run it to see pass (if you cannot run tests, read it for the case); carry its case into your regression test (extend an existing test or test table when one fits); delete probe, also when its item is rejected or accepted as is. Only you delete it.
@@ -78,7 +78,7 @@ Handoff: <path>
 Items: <n> fixed, <n> rejected, <n> accepted as is; backlog +<n>
 Rejected or accepted: <id: reason, one line each | none>
 Checks: <format, compile, targeted tests (selection): result>
-Breaks to run: <per regression test: file:line and replacement | none>
+Breaks to run: <only when you cannot run tests: per regression test file:line and replacement | none>
 Size: code +A −R, tests +A −R
 Probes left: <paths | none>
 Status: <done | struggle | blocked>

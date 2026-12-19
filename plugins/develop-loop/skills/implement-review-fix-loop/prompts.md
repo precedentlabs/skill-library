@@ -62,7 +62,7 @@ Tier of the code's author: <Light | Standard | Deep>.
 
 ```
 Unit <name>, round <N+1>. The fixer (<tier>) addressed your findings in the working tree.
-Report: <new path>. Handoffs: <paths>. Backlog: <absolute path of backlog.md>.
+Report: <new path>. Previous reports: <paths, for a fresh reviewer | none>. Handoffs: <paths>. Backlog: <absolute path of backlog.md>.
 Answers to your questions: <list, or none>.
 Your "Not checked" items, now run: <check: result, or none>.
 Live findings: <ids + one line each | none> (do not re-raise them, do not judge rendering you cannot prove by reading).
