@@ -88,10 +88,10 @@ provider's model to change a tier everywhere:
 ```yaml
 modelRoles:
   dl_light: anthropic/claude-haiku-5-5:high
-  dl_standard: anthropic/claude-sonnet-5-5:high
-  dl_deep: anthropic/claude-opus-5-5:medium
-  dl_review: anthropic/claude-opus-5-5:high
-  dl_architect: anthropic/claude-opus-5-5:high
+  dl_standard: anthropic/claude-sonnet-5-6:high
+  dl_deep: anthropic/claude-opus-5-6:medium
+  dl_review: anthropic/claude-opus-5-6:high
+  dl_architect: anthropic/claude-opus-5-6:high
 task:
   agentModelOverrides:
     dl-implementer-light: "@dl_light"
@@ -200,6 +200,9 @@ itself.
   review rounds, plus once for a refactor unit before feature units build on it.
 - **Contract first** — open decisions are written down before any code; work is split into
   units ordered by risk, with disjoint file sets when they run in parallel.
+- **Cause before fix** — a bug whose cause is unknown gets a diagnosis item first, on the Deep
+  tier (Standard when the repro is reliable and the cause sits in one module); the orchestrator
+  decides the fix from its result.
 - **Architecture map before code** — when any redesign signal holds (no clear data owner,
   work around an existing mechanism, 2+ crates or modules touched, a concern carved out of
   mixed modules), checked and recorded in the decision record before any implementer
@@ -245,7 +248,7 @@ itself.
   fixes go to subagents, and the orchestrator edits only in the few cases the skill lists,
   such as the takeover round below. The reviewer writes its report to a file and returns a
   brief; reports and handoffs are files under `.dl/`, deleted at the end.
-- **Reviewer upgrades the fixer** — reviewers always run on `opus-5-5:high`; a review that
+- **Reviewer upgrades the fixer** — reviewers always run on `opus-5-6:high`; a review that
   finds many problems in the developer's code sends the next round's findings that need
   the author's reasoning to a fresh agent one tier above the author, or at the findings'
   own tier if that is higher.
@@ -270,10 +273,10 @@ that fails at the very end. On its own it only runs tests, the gate or deploymen
 | Tier | Agent | Model:effort | Work |
 |---|---|---|---|
 | Light | `dl-implementer-light`, `dl-runner` | `haiku-5-5:high` | docs, simple tests, mechanical edits and call-site migrations, mechanical lint fixes, running tests, deployments |
-| Standard | `dl-implementer-standard` | `sonnet-5-5:high` | small to medium coding work, new small primitives, missing test cases, dedupe helpers; no complicated algorithms |
-| Deep | `dl-implementer-deep` | `opus-5-5:medium` | multi-module work, concurrency, complex algorithms, optimisations, large reasoning-heavy tasks |
-| Review | `dl-reviewer` | `opus-5-5:high` | every review in the loop; read-only apart from throwaway probes, its report file and backlog append on PASS |
-| Architecture | `dl-architect` | `opus-5-5:high` | architecture map before code, design rethink proposals; read-only |
+| Standard | `dl-implementer-standard` | `sonnet-5-6:high` | small to medium coding work, new small primitives, missing test cases, dedupe helpers; no complicated algorithms |
+| Deep | `dl-implementer-deep` | `opus-5-6:medium` | multi-module work, concurrency, complex algorithms, optimisations, large reasoning-heavy tasks, bugs with an unknown cause |
+| Review | `dl-reviewer` | `opus-5-6:high` | every review in the loop; read-only apart from throwaway probes, its report file and backlog append on PASS |
+| Architecture | `dl-architect` | `opus-5-6:high` | architecture map before code, design rethink proposals; read-only |
 
 The Work column is a guide when unsure; the orchestrator classifies each item by its own
 judgement of difficulty; fixes take the reviewer's fix-group class.
@@ -284,8 +287,9 @@ probes as repro, ask the parent, struggle handoff, report format); `dl-reviewer`
 `dl-architect` and `dl-runner` carry their limits, the ask rule and their report format.
 Task prompts carry only the work.
 
-- **Escalation ladder** — `haiku-5-5:high` → `sonnet-5-5:high` → `opus-5-5:medium`, one step
-  at a time, always to a fresh agent. Triggers: the agent itself struggles and sends a
+- **Escalation ladder** — `haiku-5-5:high` → `sonnet-5-6:high` → `opus-5-6:medium`, one step
+  at a time (a misclassified item goes straight to the tier its work needs), always to a fresh
+  agent. Triggers: the agent itself struggles and sends a
   *struggle handoff* (its work, the struggle, what it tried) so a stronger model continues
   from its working tree; two failed fixes at one tier (red gate, unresolved finding or
   regression); a reviewer's `TIER: up`; or the orchestrator's own call.
@@ -366,7 +370,7 @@ These run through every skill:
 | **The orchestrator owns the gate** | Subagents implement, review and fix; only the orchestrator judges the gate (a cheap runner may execute it) and commits. |
 | **Every change goes through the develop loop** | No change of any size lands without `implement-review-fix-loop`'s gate and review; only runs that change no files, and discarded `optimize` experiments, bypass it. |
 | **Ask, don't guess** | Spawned agents that are unsure or blocked ask the orchestrator instead of working around the problem. |
-| **Cheapest adequate model** | Work is tiered by difficulty; a struggling agent, two failed fixes at one tier, a reviewer's `TIER: up` or the orchestrator's call moves the item one tier up instead of retrying it at the same one. Reviewers always run on the strongest model. |
+| **Cheapest adequate model** | Work is tiered by difficulty; a struggling agent, two failed fixes at one tier, a reviewer's `TIER: up` or the orchestrator's call moves the item up the ladder instead of retrying it at the same tier. Reviewers always run on the strongest model. |
 | **One owner per file** | Parallel work is partitioned so no two agents edit the same file at once; with a plan, two cards share a file only at distinct `(after …)` anchors, and registration lines follow a fixed insertion rule, merged at integration. |
 | **Decisions are written down** | Open questions are settled before code; rejects, deferrals and accepted trade-offs carry their reasons. |
 | **Loops must converge** | Explicit stop conditions, round caps and backlogs instead of endless polishing. |

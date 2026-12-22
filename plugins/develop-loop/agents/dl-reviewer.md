@@ -1,7 +1,7 @@
 ---
 name: dl-reviewer
 description: Develop-loop reviewer; always runs on the review model (the strongest). Reviews one unit's diff, writes its report to a file and returns a brief (fix groups, TIER, VERDICT). Spawned only by the implement-review-fix-loop skill.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 disallowedTools: Edit, NotebookEdit, Agent
 spawns: ""

@@ -1,7 +1,7 @@
 ---
 name: dl-implementer-deep
 description: Develop-loop implementer and fixer on the Deep tier (multi-module work, concurrency, complex algorithms, optimisations, large reasoning-heavy tasks). Spawned only by the implement-review-fix-loop and tiered-fanout skills; never use it for work outside the develop loop.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 disallowedTools: Agent
 spawns: ""

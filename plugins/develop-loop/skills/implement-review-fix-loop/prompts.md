@@ -3,7 +3,7 @@
 Replace `<…>`. Keep the severity bar and stop condition in every reviewer prompt. The
 role rules (read-only except probes, its report file and PASS backlog append; evidence rule, lenses, ask the orchestrator, output
 format, `DESIGN:`, `TIER:` and `VERDICT:` lines) live in the `dl-reviewer` agent; the
-architect's in `dl-architect`; implementer, fix and runner tasks are in `tiered-fanout` §4.
+architect's in `dl-architect`; implementer, fix, diagnosis and runner tasks are in `tiered-fanout` §4.
 The orchestrator runs `git -C <path> add -N .` before sending the round-1 or re-review
 prompt, so the diff shows new files. Without plugin agents, paste the agent file's body
 above each prompt and set the model as `tiered-fanout` §4 says.

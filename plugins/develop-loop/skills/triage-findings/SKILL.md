@@ -81,7 +81,7 @@ One table, ordered Fix now → Needs decision → Quick sweep → Defer → Reje
 ```
 
 - `Verified`: yes (how: repro / trace) / no (what would verify).
-- `Hand-off` for fixes: owning file(s) + difficulty class (Light / Standard / Deep, per `tiered-fanout` §2); loop passes it on as tier hint.
+- `Hand-off` for fixes: owning file(s) + difficulty class (Light / Standard / Deep, per `tiered-fanout` §2), or `diagnosis` when cause unknown; loop passes it on as tier hint.
 - `Defer` rows carry trigger; `Reject` rows carry reason.
 - Then counts per decision, plus **residual risk** of everything not fixed: one sentence each for anything security-, data-, or correctness-related.
 

@@ -1,7 +1,7 @@
 ---
 name: dl-implementer-standard
 description: Develop-loop implementer and fixer on the Standard tier (small to medium coding work, no complicated algorithms). Spawned only by the implement-review-fix-loop and tiered-fanout skills; never use it for work outside the develop loop.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 disallowedTools: Agent
 spawns: ""

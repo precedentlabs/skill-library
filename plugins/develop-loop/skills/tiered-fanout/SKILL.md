@@ -14,7 +14,7 @@ Hierarchy: `triage-findings` selects batch → `task-decomposition` splits large
 
 ## 1. Inputs: decided work items
 
-Work item: development unit (spec + binding decisions; a step card of `task-decomposition` §5 is one, decided), fix (reviewer item triaged by its fixer, or orchestrator finding with decision), or operational run (tests, gate, deployment). Every item arrives decided: no open design question goes to a subagent. Development units: loop's orchestrator decides. Fixes: the report's proposed fixes, triaged by the fixer; orchestrator decides only what fixers ask and its own findings. Standalone run: exact commands are the decision.
+Work item: development unit (spec + binding decisions; a step card of `task-decomposition` §5 is one, decided), fix (reviewer item triaged by its fixer, or orchestrator finding with decision), diagnosis (bug whose cause is unknown, §2), or operational run (tests, gate, deployment). Every item arrives decided: no open design question goes to a subagent. Development units: loop's orchestrator decides. Fixes: the report's proposed fixes, triaged by the fixer; orchestrator decides only what fixers ask and its own findings. Standalone run: exact commands are the decision. Diagnosis: only the symptom is given; it returns a cause, changes no tracked file.
 
 Contract mismatch with two valid resolutions (fix code vs. fix docs) → pick conservative one, state it in task, say so in report.
 
@@ -32,13 +32,14 @@ Orchestrator classifies by its own judgement of difficulty; the rows below and t
 - Later rounds' fix groups: reviewer classifies each by the table, not by tier that wrote the unit. Lint fix or call-site migration → Light; missing test case or helper extracted for duplicate-check pair usually below unit's tier too. Only a finding needing the unit's own reasoning (its concurrency, its design decision) keeps unit's tier. Reviewer's `TIER: up` (trigger 3) raises only findings needing that reasoning.
 - **Up one tier** when item changes another module's contract or behaviour of concurrency, persistence or security code, has no existing pattern to copy, or its design is open within constraints. Test of already-decided behaviour does not count as changing it.
 - **Down one tier** only when task gives exact wording or diff.
+- **Cause unknown** → diagnosis = own item, before the fix: Deep; Standard when repro is reliable and cause is confined to one module. Spawn that tier's implementer with diagnosis template (§4). Orchestrator decides the fix from its result, then classifies the fix as a new item by the table, not by diagnosis tier.
 - User-named tiering or model names override these defaults exactly. Use only models the harness lists as approved; if one unavailable, stop and say so, never substitute.
 - Tier's agent carries its model and effort (§4). User-named tiering → spawn agent of the tier the mapping names. Model no agent carries: Claude Code → pass Agent call's `model` (alias) and `effort`; oh-my-pi → change role in `modelRoles`. Neither works → stop and say so.
 - Reviewers not tiered: always on `dl-reviewer`'s model (§4; `implement-review-fix-loop` §3).
 
 ### Escalation ladder
 
-Light → Standard → Deep, one step at a time; never skip a step, never move down mid-item. **Current tier**: tier of agent that last worked on item (after reuse, the session's tier, not item's class, also when a higher-tier live session took a lower-tier fix, §4). Every step up starts from current tier and goes to a fresh agent, never back to the session that held the item. Four triggers move an item up:
+Light → Standard → Deep, one step at a time, never down mid-item. Exception, at any trigger below: handoff, failure or review shows the item was misclassified (its work belongs to a higher row of the table above) → parent sends it straight to that tier. **Current tier**: tier of agent that last worked on item (after reuse, the session's tier, not item's class, also when a higher-tier live session took a lower-tier fix, §4). Every step up starts from current tier and goes to a fresh agent, never back to the session that held the item. Four triggers move an item up:
 
 1. **Agent struggles** (§5 separates struggling from asking). Stops editing, sends parent a **struggle handoff** (template in agent's system prompt, §4); parent re-assigns one step up at once (§5).
 2. **Fix fails twice** at item's current tier. Failure: round check or full gate red on item's files after its agent reported done; re-review reports a prior finding on the item unresolved; fix introduced a regression. `VERDICT: FIX` carrying only new findings is not a failure. Count failures per finding id (`Unresolved prior:` ids; red check or regression on a group's files counts for each of its findings), not per unit or fix group; group runs at highest current tier of its findings. After second failure next attempt goes one step up; never a third try at same tier.
@@ -63,13 +64,13 @@ Every tier has a plugin agent (`agents/` in this plugin). Its system prompt carr
 |Work|Agent|Model:effort|
 |---|---|---|
 |Light item|`dl-implementer-light`|`haiku-5-5:high`|
-|Standard item|`dl-implementer-standard`|`sonnet-5-5:high`|
-|Deep item|`dl-implementer-deep`|`opus-5-5:medium`|
+|Standard item|`dl-implementer-standard`|`sonnet-5-6:high`|
+|Deep item|`dl-implementer-deep`|`opus-5-6:medium`|
 |Tests, gate, deployment|`dl-runner`|`haiku-5-5:high`|
-|Review (`implement-review-fix-loop` §3)|`dl-reviewer`|`opus-5-5:high`|
-|Architecture map, design rethink (`implement-review-fix-loop` §0)|`dl-architect`|`opus-5-5:high`|
+|Review (`implement-review-fix-loop` §3)|`dl-reviewer`|`opus-5-6:high`|
+|Architecture map, design rethink (`implement-review-fix-loop` §0)|`dl-architect`|`opus-5-6:high`|
 
-Spawn agent for item's tier; escalation (§2) spawns next one up. Task prompt carries only the item. Model routing per harness:
+Spawn agent for item's tier; escalation (§2) spawns agent of the tier the ladder sets. Task prompt carries only the item. Model routing per harness:
 
 - **Claude Code**: reads `model` and `effort` from agent file; plugin agents named `develop-loop:<agent>` (e.g. `develop-loop:dl-runner`).
 - **oh-my-pi**: ignores `model` in Claude-format plugin agents; route agents through model roles (`task.agentModelOverrides` → `modelRoles`) in `~/.omp/agent/config.yml` (global) or `.omp/config.yml` (project). Before first spawn read both, confirm all six `dl-*` agents routed. If one missing, entries to add: one `modelRoles` entry per agent-table row (`dl_light`, `dl_standard`, `dl_deep`, `dl_review`, `dl_architect`, each `<provider>/<model>:<effort>`) plus `task.agentModelOverrides` mapping each agent to its role as `"@<role>"` (`dl-runner` → `@dl_light`); repository README has it written out. Not routed → ask user **once** with two options: (a) add routing and continue tiered, or (b) run this session untiered, every agent on parent's model. Never fall back silently. Under (b): classification, ownership, reports still apply; ladder has no steps (struggle handoff or second failed fix goes straight to parent, as at Deep); report states tiers not applied. Tool limits (`disallowedTools`) also do not apply in oh-my-pi: `dl-reviewer`, `dl-architect` and `dl-runner` keep their limits by their prompts. Set thinking level in one place: never pass task tool's `effort` when agent's role or a per-call `model` already carries a `:level`; `effort` overrides it, and `hi` means model's highest level.
@@ -118,6 +119,19 @@ Tests: targeted only (your new tests and the existing tests of the code you chan
 
 Diff includes new files because loop's orchestrator ran `add -N` before review (`implement-review-fix-loop` §2 steps 2 and 6).
 
+**Diagnosis** (§2, cause unknown):
+
+```
+# Target
+Worktree `<absolute path>`. Files you may edit: none tracked; throwaway repro files only, `dl-probe` in the name. Environment: <can build and run tests | cannot: trace by reading>.
+Repo rules: <absolute path of the rules file>.
+Symptom: <observed vs expected, error text, when it happens>. Known: <repro, what is ruled out | none>.
+# Change
+None: find the cause.
+# Acceptance
+Report only: cause (`file:line`, input or sequence triggering it, evidence), repro (steps or test source, inline | none), proposed fix and files it touches, what was ruled out. Delete every `dl-probe` file you wrote. Cause not proven → struggle handoff, never a guess.
+```
+
 **Runner:**
 
 ```
@@ -131,9 +145,9 @@ Every subagent spawned under this skill asks instead of guessing. Typical trigge
 Parent answers promptly (waiting agent = spend without progress) with one of:
 
 - **binding decision**, recorded with the task so later rounds and re-spawns see it;
-- **re-assignment** on struggle handoff: spawn agent one tier up the ladder (§2) with original task, the handoff, and "continue from the working tree; restart only parts the handoff marks broken". Struggling agent stays stopped. If handoff shows struggle was really a missing decision, decide it and keep same agent instead.
+- **re-assignment** on struggle handoff: spawn agent of the tier the ladder sets (§2) with original task, the handoff, and "continue from the working tree; restart only parts the handoff marks broken". Struggling agent stays stopped. If handoff shows struggle was really a missing decision, decide it and keep same agent instead.
 - **ownership**: route edit to file's owner, or widen this task's files when no other task owns them;
-- **escalation** to next tier (§2 trigger 4) when parent sees item exceeds current one, without waiting for agent to report it;
+- **escalation** up the ladder (§2 trigger 4) when parent sees item exceeds current one, without waiting for agent to report it;
 - **the user**, for operator decisions (contract change, new dependency, security or durability trade-off); tell agent which parts to continue meanwhile.
 
 Two questions on one item showing design never decided → stop item, decide it first (`implement-review-fix-loop` §2 step 4). Deviation in a report never asked about = guess: treat as finding, send back.

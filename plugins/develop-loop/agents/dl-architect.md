@@ -1,7 +1,7 @@
 ---
 name: dl-architect
 description: Develop-loop architect; runs on the review model. Read-only, fast, scoped to the code around the change. Maps where a feature fits before code (fit, reuse, delete, preparatory refactor, both paths sized), or proposes a restructure of a unit whose review findings share a structural root cause. Spawned only by the implement-review-fix-loop skill, only on a redesign signal.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 disallowedTools: Edit, Write, NotebookEdit, Agent
 spawns: ""
