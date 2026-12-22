@@ -54,7 +54,7 @@ Two things serialise steps: a Depends (waits for a commit) and a shared path not
 
 - Path `<main checkout>/.develop-loop/<feature>.plan.md`, always given absolute (worktree subagents read it there).
 - `.develop-loop/` added once to `.git/info/exclude`, never `.gitignore`. Never under `.git/` (Claude Code protected path: every write prompts, denied in dontAsk); never `/tmp` (outside working dir).
-- Written once by orchestrator: every card in full, checked (§6), before first dispatch. Amended in place (§8), checker re-run after every amendment. Deleted at loop finish, after final report (`implement-review-fix-loop` §7). Never committed.
+- Written once by orchestrator: every card in full, checked (§6), before first dispatch. Amended in place (§8), checker re-run after every amendment. Deleted at loop finish, after final report, unless a unit stopped (`implement-review-fix-loop` §7). Never committed.
 - Decision record unchanged: committed, one convention (`implement-review-fix-loop` §0). Cards copy in the decision text they need; subagents never open the record.
 
 ## 5. Step cards
@@ -120,7 +120,7 @@ Last pass per card: *could a reviewer decide from this card alone whether a diff
 Todo phases, display and ordering only (dispatch: §7):
 - `0 · Contract`: decision record with signal-check and decomposition lines, measurement contract approved, plan checked.
 - `W1`…`Wn`: items `S07 · title`.
-- `Finish`: full gate, live smoke, final report, plan deleted.
+- `Finish`: full gate, live smoke, final report, plan deleted (§4).
 
 Claude Code flat TodoWrite: items prefixed `W2 · S07 · title`. Only orchestrator ticks; done = unit committed after review passed.
 
@@ -132,7 +132,7 @@ Implementer (`tiered-fanout` §4 new-work template), fresh fixer (`tiered-fanout
 
 `Card: <plan path>, step S07. Run grep -nE '^(# Plan:|#### S07 )' <plan path>; each hit "N:… · K lines" → read lines N..N+K-1 (Read: offset N, limit K); read nothing else in the plan. Files you may edit: its Touches, the step's own tests, registration lines the header's "Shared files:" allows. Do/Tests/Done when = Change/Tests/Acceptance.`
 
-No line numbers: valid across amendments once re-stamped (§8). Prompt adds only worktree, base sha, environment, repo rules, active bar; header supplies Test pathspec, card supplies Size. Subagents read only the header and their card; Touches + checker conflicts enforce ownership.
+No line numbers: valid across amendments once re-stamped (§8). Prompt adds only worktree, base sha, environment, mode (fixes and reviews), repo rules, active bar; header supplies Test pathspec, card supplies Size. Subagents read only the header and their card; Touches + checker conflicts enforce ownership.
 
 Commit subject: step id after any prefix the repo rules require (`S07 <title>`, `feat: S07 <title>`). Resume after an interrupted session: plan file + feature-branch `git log` subjects grepped for `\bS07\b` → committed steps; `git worktree list`: step with an existing worktree resumes its loop at the round its state shows, else its worktree is removed; rebuild todo, re-run checker, continue dispatch.
 

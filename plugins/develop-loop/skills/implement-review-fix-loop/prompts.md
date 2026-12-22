@@ -46,7 +46,7 @@ Unit <name>, round 1. Worktree <path>, base <sha>. Report: <path>. Backlog: <abs
 Diff: `git -C <path> diff <base>`. Contract: <absolute main-checkout paths | card pointer>. Other units (ignore): <list>.
 Repo rules: <absolute path of the rules file>.
 Bar: critical/major/minor all count; nits are optional.
-Mode: <feature | simplify: lenses Intent, Correctness (behaviour preserved), Simplicity, Duplication>.
+Mode: <feature | simplify: lenses Intent, Correctness (behaviour preserved), Simplicity, Duplication; finding whose fix adds code (characterization tests aside) → Out of scope unless it fixes a regression the unit caused>.
 Architecture map: <path | none>. Size: code <+A −R>, tests <+A −R>; budget <budget>.
 Rejected design proposals: <one line + user's reason each | none>.
 Live findings: <ids + one line each | none> (the orchestrator's live check; do not re-raise them, do not judge rendering you cannot prove by reading).
@@ -86,7 +86,8 @@ it; otherwise list the open cases under `## Unsure` instead of guessing.
 
 ```
 # Target
-Worktree `<absolute path>`. Files you may edit: <list>.
+Worktree `<absolute path>`. Files you may edit: <list>. Environment: <as in the fix template, `tiered-fanout` §4>.
+Base: <sha>. Size: <budget | none>, tests = `<pathspec>`. Mode: <feature | simplify>.
 Items (live-check and smoke findings with severity), each with the orchestrator's decision: <id: decision>.
 Review: <report paths>; your items: <ids> | none (below-bar items; triage per your fix-round rules).
 Handoff: <path>.

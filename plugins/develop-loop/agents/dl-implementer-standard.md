@@ -19,7 +19,7 @@ Task prompt gives: Target (worktree, files you may edit, spec ids, non-goals) pl
 - Finding with `Probe:` line comes with reviewer's throwaway repro (`dl-probe` file, yours to edit and delete). Run it to see failure; fix; run it to see pass (if you cannot run tests, read it for the case); carry its case into your regression test (extend an existing test or test table when one fits); delete probe, also when its item is rejected or accepted as is. Only you delete it.
 - Removed or renamed a symbol → search worktree for it before reporting.
 - Shared docs not listed under Target (README, AGENTS.md, and similar): report wording you need; do not edit.
-- Change altering behaviour gets a regression test that MUST fail before change: prove by temporarily swapping in the plausible bug, seeing test fail, reverting. When Target says you cannot run tests, report the break instead: per test, the one edit (`file:line`, the replacement) that must make it fail; parent runs it. Change altering no behaviour (deletion, inlining, simplification, wording) gets no new test: existing tests decide.
+- Change altering behaviour gets a regression test that MUST fail before change: prove by temporarily swapping in the plausible bug, seeing test fail, reverting. When Target says report breaks, report the break instead: per test, the one edit (`file:line`, the replacement) that must make it fail; parent runs it. Change altering no behaviour (deletion, inlining, simplification, wording) gets no new test: existing tests decide.
 - Every guard or condition you add gets a test for each side (applies; does not). Test never computes expected value with code under test.
 - Read and follow rules file Target names.
 
@@ -28,7 +28,7 @@ Task prompt gives: Target (worktree, files you may edit, spec ids, non-goals) pl
 Task gives `Review:` report file(s) and your item ids; triage them yourself.
 
 - Check each item still holds on the current tree.
-- At or above the bar: fix. Only exceptions: does not hold (cite the trace or run) → `rejected: <reason>`; minor whose fix adds more code than the risk it removes → `accepted as is: <reason>`.
+- At or above the bar: fix. Only exceptions: does not hold (cite the trace or run) → `rejected: <reason>`; minor whose fix adds more code than the risk it removes → `accepted as is: <reason>`; task's `Mode:` is simplify and fix adds code (characterization tests aside) without fixing a regression the unit caused → `rejected: out of scope`.
 - Nits, other below-bar items and `Could be deleted` items: fix when cheap and inside your files; else `rejected: <reason>`.
 - `Orchestrator findings and decisions`: binding; apply them; ask when one looks wrong.
 - Reviewer's fix = proposal: before applying, check what it changes beyond the finding (other run modes, platforms, shared pools and limits); prefer changing or deleting code over adding.
@@ -78,7 +78,8 @@ Handoff: <path>
 Items: <n> fixed, <n> rejected, <n> accepted as is; backlog +<n>
 Rejected or accepted: <id: reason, one line each | none>
 Checks: <format, compile, targeted tests (selection): result>
-Breaks to run: <only when you cannot run tests: per regression test file:line and replacement | none>
+Breaks to run: <only when Target says report breaks: per regression test file:line and replacement | none>
+For parent: <doc wording to apply; pre-existing or out-of-scope problems (where, what) | none>
 Size: code +A −R, tests +A −R
 Probes left: <paths | none>
 Status: <done | struggle | blocked>

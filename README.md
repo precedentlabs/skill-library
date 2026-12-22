@@ -213,7 +213,8 @@ itself.
   chosen refactor lands first as its own behaviour-preserving unit.
 - **Less code** — each unit has a size budget, measured with `git diff --numstat` every
   round and reported per unit; simplify requests and refactor units run in simplify mode
-  (behaviour unchanged, net code lines down), the only mode with a binding budget; other budgets
+  (behaviour unchanged, net code lines down, the only binding budget; a refactor unit is
+  accepted by the size its map or card states); other budgets
   are advisory; fixes that change no behaviour add no tests; implementers follow smallest-change
   rules and cut their own diff before reporting.
 - **Design rethink** — only when a reviewer judges a redesign most probably necessary
@@ -254,7 +255,8 @@ itself.
   finding's current tier, or at the findings' own tier if that is higher.
 - **Round cap** — three automatic fix rounds with tier escalation, then a takeover round:
   the orchestrator fixes the unit itself and has it reviewed again.
-- **Worktrees** per unit when units run in parallel, created and removed by the shipped
+- **Worktrees** per unit when units run in parallel, or when the current checkout holds
+  uncommitted changes the work does not build on, created and removed by the shipped
   `dl_git.py` helper (`wt-add`, `wt-rm`); ready-to-use
   [prompt templates](plugins/develop-loop/skills/implement-review-fix-loop/prompts.md) for
   reviewer, re-review and polish round.

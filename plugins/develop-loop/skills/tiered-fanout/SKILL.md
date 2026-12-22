@@ -82,7 +82,7 @@ Spawn agent for item's tier; escalation (§2) spawns agent of the tier the ladde
 ```
 # Target
 Card: <pointer line, `task-decomposition` §7>   (optional)
-Worktree `<absolute path>`. Spec: <decision ids> in <absolute main-checkout path of decision record>. Files you may edit: <list>. Environment: <can build and run tests | cannot: report breaks>.
+Worktree `<absolute path>`. Spec: <decision ids> in <absolute main-checkout path of decision record>. Files you may edit: <list>. Environment: <can build and run tests | can, worktree shared: report breaks | cannot: report breaks>.
 Repo rules: <absolute path of the rules file>.
 Other owners (do not touch): <list>. Non-goals: <list>.
 Design: <wording given | design given | design open within constraints>.
@@ -98,17 +98,19 @@ Size: <net code and test lines | net-negative>; measure with `git diff --numstat
 
 Constraints making a change correct go in `# Change`, verbatim ("refused attempts must not count toward the throttle", "Claude-Code-shaped bodies must pass byte for byte").
 
-With `Card:` (`task-decomposition` §7) the header and card replace Spec, Files you may edit, `Size:`, `# Change`, `# Tests` and `# Acceptance`; Other owners and Non-goals drop (Touches is the fence). The prompt adds only worktree, base sha, environment, repo rules, active bar; header supplies Test pathspec, card supplies Size.
+With `Card:` (`task-decomposition` §7) the header and card replace Spec, Files you may edit, `Size:`, `# Change`, `# Tests` and `# Acceptance`; Other owners and Non-goals drop (Touches is the fence). The prompt adds only worktree, base sha, environment, mode (fixes), repo rules, active bar; header supplies Test pathspec, card supplies Size.
 
-**Fix to a live session.** Fix goes back to the live implementer session owning its files (keeps context) only when all hold: session's tier is at least the fix's own and current tier (§2); fix is in code that session wrote; no escalation trigger (§2) applies to item; session's context still small (under about 100k tokens). Otherwise spawn fresh agent at fix's own tier, or at its current tier (§2) if higher, or, when a trigger applies, at tier §2 sets. Fresh fixer gets Target lines below; reused session gets only the round. Harness cannot message a running or idle subagent → spawn fresh one same way.
+**Fix to a live session.** Fix goes back to the live implementer session owning its files (keeps context) only when all hold: session's tier is at least the fix's own and current tier (§2); fix is in code that session wrote; no escalation trigger (§2) applies to item; session's context still small (under about 100k tokens). Otherwise spawn fresh agent at fix's own tier, or at its current tier (§2) if higher, or, when a trigger applies, at tier §2 sets. Fresh fixer gets Target lines below; reused session gets only the round, plus current `Environment:` and `Mode:`. Harness cannot message a running or idle subagent → spawn fresh one same way.
 
 ```
 # Target (fresh fixer only)
 Card: <pointer line, `task-decomposition` §7>   (optional; the group's probe files stay editable)
-Worktree `<absolute path>`. Files you may edit: <fix group's files, probe files included>. Environment: <can build and run tests | cannot: report breaks>. Diff so far:
+Worktree `<absolute path>`. Files you may edit: <fix group's files, probe files included>. Environment: <can build and run tests | can, worktree shared: report breaks | cannot: report breaks>. Diff so far:
 `git -C <worktree> diff <base>`. Previous handoff: <path | none>.
 Contract: <absolute main-checkout paths + decision ids | card pointer>.
 Repo rules: <absolute path of the rules file>.
+Size: <unit's budget>, tests = `<pathspec>`.
+Mode: <feature | simplify>.
 # Round
 Unit <name>, round <N>. Bar: <active bar>.
 Review: <report paths>; your items: <ids of the fix group>. Probes the report names for them are yours: reproduce with each, fix, carry the case into the regression test, then delete it.
