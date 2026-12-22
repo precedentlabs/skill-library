@@ -7,18 +7,20 @@ description: Use when implement-review-fix-loop dispatches implement or fix work
 
 Goal: run decided work through parallel subagents without file collisions, wasted model spend, silent guessing, or a gate failing at the end.
 
-Hierarchy: `triage-findings` selects batch → `implement-review-fix-loop` implements, reviews, fixes it → this skill does implement and fix work. Calls nothing above it.
+Hierarchy: `triage-findings` selects batch → `task-decomposition` splits large work into step cards → `implement-review-fix-loop` implements, reviews, fixes it → this skill does implement and fix work. Calls nothing above it.
 
-- **Inside the loop** (all implementation work): subagents never commit; parent dispatches fixes, applies none itself outside the cases listed at top of `implement-review-fix-loop`; loop's per-round triage supplies decisions (§1); loop runs gate (§7 lists expected fallout); §8 feeds loop's report.
+- **Inside the loop** (all implementation work): subagents never commit; parent dispatches fixes, applies none itself outside the cases listed at top of `implement-review-fix-loop`; loop supplies decisions on its own findings and fixer questions (§1); loop runs gate (§7 lists expected fallout); §8 feeds loop's report.
 - **Standalone: runs only.** Without the loop, use only for runner tasks changing no files (tests, gate, deployments). Any code or doc change, even one-line fix, goes through `implement-review-fix-loop`.
 
 ## 1. Inputs: decided work items
 
-Work item: development unit (spec + binding decisions), fix (finding + decision taken on it), or operational run (tests, gate, deployment). Every item arrives decided: no open design question goes to a subagent. Development units and fixes: loop's orchestrator decides. Standalone run: exact commands are the decision.
+Work item: development unit (spec + binding decisions; a step card of `task-decomposition` §5 is one, decided), fix (reviewer item triaged by its fixer, or orchestrator finding with decision), or operational run (tests, gate, deployment). Every item arrives decided: no open design question goes to a subagent. Development units: loop's orchestrator decides. Fixes: the report's proposed fixes, triaged by the fixer; orchestrator decides only what fixers ask and its own findings. Standalone run: exact commands are the decision.
 
 Contract mismatch with two valid resolutions (fix code vs. fix docs) → pick conservative one, state it in task, say so in report.
 
 ## 2. Classify difficulty → model tier
+
+Orchestrator classifies by its own judgement of difficulty; the rows below and the up/down-one-tier bullets are incomplete examples that guide when unsure, not rules. Fixes: reviewer's `Fix group` line classes them by this table; ladder and `TIER: up` raise it.
 
 |Tier|Work|
 |---|---|
@@ -27,7 +29,7 @@ Contract mismatch with two valid resolutions (fix code vs. fix docs) → pick co
 |Deep|multi-module work, concurrency and lifecycle (session leases, failover, ordering), complex algorithms, optimisations, startup/migration ordering, wire-format and security invariants, refactoring a shared primitive, restructures from an approved design proposal, fixes with two plausible directions or a measure the spec leaves open, any large task that needs complex reasoning; not the test, dedupe or lint follow-ups of its own items|
 
 - Classify per item, not per batch. Item merged from several (§3) takes highest tier of its parts.
-- Later rounds' findings: classify each one by the table, not by tier that wrote the unit. Lint fix or call-site migration → Light; missing test case or helper extracted for duplicate-check pair usually below unit's tier too. Only a finding needing the unit's own reasoning (its concurrency, its design decision) keeps unit's tier. Reviewer's `TIER: up` (trigger 3) raises only findings needing that reasoning.
+- Later rounds' fix groups: reviewer classifies each by the table, not by tier that wrote the unit. Lint fix or call-site migration → Light; missing test case or helper extracted for duplicate-check pair usually below unit's tier too. Only a finding needing the unit's own reasoning (its concurrency, its design decision) keeps unit's tier. Reviewer's `TIER: up` (trigger 3) raises only findings needing that reasoning.
 - **Up one tier** when item changes another module's contract or behaviour of concurrency, persistence or security code, has no existing pattern to copy, or its design is open within constraints. Test of already-decided behaviour does not count as changing it.
 - **Down one tier** only when task gives exact wording or diff.
 - User-named tiering or model names override these defaults exactly. Use only models the harness lists as approved; if one unavailable, stop and say so, never substitute.
@@ -36,11 +38,11 @@ Contract mismatch with two valid resolutions (fix code vs. fix docs) → pick co
 
 ### Escalation ladder
 
-Light → Standard → Deep, one step at a time; never skip a step, never move down mid-item. **Current tier**: tier of agent that last worked on item (after reuse, the session's tier, not item's class). Every step up starts from current tier and goes to a fresh agent, never back to the session that held the item. Four triggers move an item up:
+Light → Standard → Deep, one step at a time; never skip a step, never move down mid-item. **Current tier**: tier of agent that last worked on item (after reuse, the session's tier, not item's class, also when a higher-tier live session took a lower-tier fix, §4). Every step up starts from current tier and goes to a fresh agent, never back to the session that held the item. Four triggers move an item up:
 
 1. **Agent struggles** (§5 separates struggling from asking). Stops editing, sends parent a **struggle handoff** (template in agent's system prompt, §4); parent re-assigns one step up at once (§5).
-2. **Fix fails twice** at item's current tier. Failure: round check or full gate red on item's files after its agent reported done; re-review reports a prior finding on the item unresolved; fix introduced a regression. `VERDICT: FIX` carrying only new findings is not a failure. Count failures per work item, not per unit: a unit's verdict is not an item's count. After second failure next attempt goes one step up; never a third try at same tier.
-3. **Reviewer upgrades the fixer.** Review finds many problems in developer's code → reviewer's `TIER: up` line sends next round's findings needing the unit's reasoning (later-rounds bullet above) to a fresh fixer one step above the tier that wrote the reviewed code, or at findings' own tier if higher. Orchestrator applies it unless its triage rejected the findings the reason rests on, and records that (`implement-review-fix-loop` §2 step 4).
+2. **Fix fails twice** at item's current tier. Failure: round check or full gate red on item's files after its agent reported done; re-review reports a prior finding on the item unresolved; fix introduced a regression. `VERDICT: FIX` carrying only new findings is not a failure. Count failures per finding id (`Unresolved prior:` ids; red check or regression on a group's files counts for each of its findings), not per unit or fix group; group runs at highest current tier of its findings. After second failure next attempt goes one step up; never a third try at same tier.
+3. **Reviewer upgrades the fixer.** Review finds many problems in developer's code → reviewer's `TIER: up` line sends next round's findings needing the unit's reasoning (later-rounds bullet above) to a fresh fixer one step above the tier that wrote the reviewed code, or at findings' own tier if higher. Orchestrator applies it (`implement-review-fix-loop` §2 step 5).
 4. **Parent's call.** Parent MAY move item up on own judgement when it sees item exceeds current tier (§5), without waiting for a report.
 
 Deep has no step above. Any trigger at Deep (struggle handoff, second failed fix, reviewer `TIER: up`) → parent takes item over itself, working as in loop's takeover round (no subagents: verify, fix, targeted tests, round check; `implement-review-fix-loop` §2), or asks user; unit's other items and its round count continue unchanged. Record every escalation and its trigger for the report.
@@ -51,6 +53,7 @@ Deep has no step above. Any trigger at Deep (struggle handoff, second failed fix
 - Docs several items touch (README, AGENTS.md) belong to **one docs task or the parent**, never to code tasks. Code tasks *report the wording* they need instead of editing the doc.
 - Item forcing a minimal edit in another task's file (e.g. new struct field at a call site): allow explicitly, require agent to report it.
 - Unify items sharing a mechanism into one task (e.g. two fixes in one module that must not be designed separately).
+- With a plan (`task-decomposition` §4), instead of the first two bullets: cards' Touches are the ownership table; unordered cards share only paths both list with distinct `(after …)` anchors (else checker conflict, `task-decomposition` §6) and header `Shared files:` registration lines, merged at integration.
 - Runners (tests, gate, deploy) own no files.
 
 ## 4. Spawn the tier's agent with a self-contained task
@@ -77,7 +80,8 @@ Spawn agent for item's tier; escalation (§2) spawns next one up. Task prompt ca
 
 ```
 # Target
-Worktree `<absolute path>`. Spec: <decision/doc ids>. Files you may edit: <list>. Environment: <can build and run tests | cannot: report breaks>.
+Card: <pointer line, `task-decomposition` §7>   (optional)
+Worktree `<absolute path>`. Spec: <decision ids> in <absolute main-checkout path of decision record>. Files you may edit: <list>. Environment: <can build and run tests | cannot: report breaks>.
 Repo rules: <absolute path of the rules file>.
 Other owners (do not touch): <list>. Non-goals: <list>.
 Design: <wording given | design given | design open within constraints>.
@@ -93,19 +97,22 @@ Size: <net code and test lines | net-negative>; measure with `git diff --numstat
 
 Constraints making a change correct go in `# Change`, verbatim ("refused attempts must not count toward the throttle", "Claude-Code-shaped bodies must pass byte for byte").
 
-**Fix to a live session.** Fix goes back to the live implementer session owning its files (keeps context) only when all hold: session's tier equals fix's tier (§2); fix is in code that session wrote; no escalation trigger (§2) applies to item; session's context still small (under about 100k tokens). Otherwise spawn fresh agent at fix's own tier or, when a trigger applies, at tier §2 sets. Fresh fixer gets Target lines below; reused session gets only the round. Harness cannot message a running or idle subagent → spawn fresh one same way.
+With `Card:` (`task-decomposition` §7) the header and card replace Spec, Files you may edit, `Size:`, `# Change`, `# Tests` and `# Acceptance`; Other owners and Non-goals drop (Touches is the fence). The prompt adds only worktree, base sha, environment, repo rules, active bar; header supplies Test pathspec, card supplies Size.
+
+**Fix to a live session.** Fix goes back to the live implementer session owning its files (keeps context) only when all hold: session's tier is the fix's tier or higher (§2); fix is in code that session wrote; no escalation trigger (§2) applies to item; session's context still small (under about 100k tokens). Otherwise spawn fresh agent at fix's own tier, or at its current tier (§2) if higher, or, when a trigger applies, at tier §2 sets. Fresh fixer gets Target lines below; reused session gets only the round. Harness cannot message a running or idle subagent → spawn fresh one same way.
 
 ```
 # Target (fresh fixer only)
-Worktree `<absolute path>`. Files you may edit: <list, including the `dl-probe` files below>. Environment: <can build and run tests | cannot: report breaks>. Diff so far:
-`git -C <worktree> diff <base>`. Previous report: <attached>.
+Card: <pointer line, `task-decomposition` §7>   (optional; the group's probe files stay editable)
+Worktree `<absolute path>`. Files you may edit: <fix group's files, probe files included>. Environment: <can build and run tests | cannot: report breaks>. Diff so far:
+`git -C <worktree> diff <base>`. Previous handoff: <path | none>.
+Contract: <absolute main-checkout paths + decision ids | card pointer>.
 Repo rules: <absolute path of the rules file>.
 # Round
-Round <N> findings on your files: <n> critical, <n> major, <n> minor.
-Binding decisions:
-- <finding id>: <decision, with evidence>
-Probes (reviewer repros; reproduce with each, fix, carry the case into the regression test, then delete it):
-- <finding id>: `<path>` · run: `<command>`
+Unit <name>, round <N>. Bar: <active bar>.
+Review: <report paths>; your items: <ids of the fix group>. Probes the report names for them are yours: reproduce with each, fix, carry the case into the regression test, then delete it.
+Orchestrator findings and decisions: <live or Not-checked findings with decisions, answers, amended decision ids | none>.
+Handoff: <path>. Backlog: <absolute path of backlog.md | none>.
 Tests: targeted only (your new tests and the existing tests of the code you change); never the full suite.
 ```
 
@@ -129,7 +136,7 @@ Parent answers promptly (waiting agent = spend without progress) with one of:
 - **escalation** to next tier (§2 trigger 4) when parent sees item exceeds current one, without waiting for agent to report it;
 - **the user**, for operator decisions (contract change, new dependency, security or durability trade-off); tell agent which parts to continue meanwhile.
 
-Two questions on one item showing design never decided → stop item, decide it first in orchestrator's triage. Deviation in a report never asked about = guess: treat as finding, send back.
+Two questions on one item showing design never decided → stop item, decide it first (`implement-review-fix-loop` §2 step 4). Deviation in a report never asked about = guess: treat as finding, send back.
 
 ## 6. Spawn once, batch, then integrate
 
@@ -148,7 +155,7 @@ Implementers and fixers never run full test suite or gate; where environment all
 
 ## 8. Report to the loop
 
-Per item: done (implemented / fixed / documented / run) or not done, choice made, tier it ran at, size (code and test `+A −R`), any escalation with trigger (struggle handoff, second failed fix, reviewer `TIER: up`, parent's call). Then:
+Per fix group, from the fixer brief (new work: per item): done (implemented / fixed / documented / run) or not done, choice made, tier it ran at, size (code and test `+A −R`), any escalation with trigger (struggle handoff, second failed fix, reviewer `TIER: up`, parent's call). Then:
 
 - questions agents asked and answers given, when they changed the design
 - anything unexercised (not run live, behaviour only structurally testable)

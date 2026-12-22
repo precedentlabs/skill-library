@@ -1,6 +1,6 @@
 ---
 name: triage-findings
-description: Use when there is a pile of findings (a review report, a backlog file, scanner or scout output, a minor sweep list) and the user asks what is worth fixing, what to fix next, or says "fix the ones worth fixing". Verifies each finding, scores value against cost and risk with explicit criteria, returns a decision per finding (fix now, quick sweep, defer, reject, needs a decision) with reasons, and selects the next batch to hand to implement-review-fix-loop. The findings source is given after the command, for example /develop-loop:triage-findings backlog.md. Not for writing the fixes themselves.
+description: Use when there is a pile of findings (a review report, a backlog file, scanner or scout output, a polish-round list) and the user asks what is worth fixing, what to fix next, or says "fix the ones worth fixing". Verifies each finding, scores value against cost and risk with explicit criteria, returns a decision per finding (fix now, quick sweep, defer, reject, needs a decision) with reasons, and selects the next batch to hand to implement-review-fix-loop. The findings source is given after the command, for example /develop-loop:triage-findings backlog.md. Not for writing the fixes themselves.
 argument-hint: 'source of findings: a file path, "last review", or pasted text; optionally a bar such as "security only"'
 ---
 
@@ -107,6 +107,7 @@ Rows left out stay in table as `queued` with their order; table, not memory, is 
 After user approves table and batch (request already asking to fix, e.g. "triage and fix" or "fix the ones worth fixing", approves Fix now and Quick sweep rows; ask only Needs decision items, §5):
 
 - batch → `implement-review-fix-loop` with loop's stop bar: severity bar user named for the loop, else its default (no critical, major, or minor). Selection bar given to triage (e.g. "security only") only filters rows here; never passed to loop. Nothing handed straight to fixers ⇒ every fix gets review;
+- batch the loop's decomposition check (`implement-review-fix-loop` §0) judges large → through `task-decomposition` first, then the loop;
 - when loop ends, triage only what is new (its backlog entries and out-of-scope findings, plus anything fixes introduced), merge into queue, select next batch. Show new rows and next batch for approval; rows already approved and queued need no second approval. Stop when queue empty or user stops;
 - do not reopen rejected items unless reporter shows why reason is wrong;
 - keep the table: record of what was decided and why.
