@@ -126,7 +126,7 @@ Claude Code flat TodoWrite: items prefixed `W2 · S07 · title`. Only orchestrat
 
 ## 7. Dispatch and hand-off
 
-Rolling, never wave by wave. Step starts when every Depends is committed on the feature branch and a worktree/build slot is free (`implement-review-fix-loop` §6): a checked plan has no unordered path sharing except at distinct anchors, ordered steps never run together. Among ready steps: longest remaining chain first. Dependent unit branches from the feature-branch tip holding its deps. After each integration: round check = format/lint/build only; red → orchestrator fixes the integration (like rebase conflicts, `implement-review-fix-loop` §5) before dependants branch. Full gate once at the end (`implement-review-fix-loop` §7). Split steps: own full gate before dependants branch (§3).
+Rolling, never wave by wave. Step starts when every Depends is committed on the feature branch and a worktree/build slot is free (`implement-review-fix-loop` §6): a checked plan has no unordered path sharing except at distinct anchors, ordered steps never run together. Among ready steps: longest remaining chain first. Dependent unit branches from the feature-branch tip holding its deps. After each integration: round check = format/lint/build only; red → orchestrator fixes the integration, has it re-reviewed (like rebase conflicts, `implement-review-fix-loop` §5) before dependants branch. Full gate once at the end (`implement-review-fix-loop` §7). Split steps: own full gate before dependants branch (§3).
 
 Implementer (`tiered-fanout` §4 new-work template), fresh fixer (`tiered-fanout` §4 fresh-fixer template) and reviewer prompts (`implement-review-fix-loop` §3) carry a pointer, never card text:
 

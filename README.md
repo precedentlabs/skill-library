@@ -250,8 +250,8 @@ itself.
   brief; reports and handoffs are files under `.dl/`, deleted at the end.
 - **Reviewer upgrades the fixer** — reviewers always run on `opus-5-6:high`; a review that
   finds many problems in the developer's code sends the next round's findings that need
-  the author's reasoning to a fresh agent one tier above the author, or at the findings'
-  own tier if that is higher.
+  the author's reasoning to a fresh agent one tier above the higher of the author's and the
+  finding's current tier, or at the findings' own tier if that is higher.
 - **Round cap** — three automatic fix rounds with tier escalation, then a takeover round:
   the orchestrator fixes the unit itself and has it reviewed again.
 - **Worktrees** per unit when units run in parallel, created and removed by the shipped
